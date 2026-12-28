@@ -1,3 +1,4 @@
+type Item = { id: string }
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { connect } from 'node:net'
@@ -23,33 +24,33 @@ for (const fail of ['none', 'point', 'clone', 'test']) {
           assert.equal(id, 'frozen')
           return { id: 'copy' }
         },
-        remove: async ({id}) => { freed.push(id) }
+        remove: async ({id}: Item) => { freed.push(id) }
       },
-      image: { oci: async () => ({}), point: async (p, {disk}) => ({ point: p.id, disk: disk.id }) },
-      waitForReady: async p => {
+      image: { oci: async () => ({}), point: async (p: Item, {disk}: {disk: Item}) => ({ point: p.id, disk: disk.id }) },
+      waitForReady: async (p: Item) => {
         if (fail === 'point') throw Error('point')
         return { ...p, ready: true }
       },
-      point: { remove: async ({id}) => { freed.push(id) } },
+      point: { remove: async ({id}: Item) => { freed.push(id) } },
       machine: {
-        create: async ({from}) => {
+        create: async ({from}: {from: {point?:string,disk?:string}}) => {
           if (!from.point) return vm
           assert.equal(from.disk, 'copy')
           if (fail === 'clone') throw Error('clone')
           return { ...vm, id: 'fork' }
         },
-        get: async m => m, until: async m => m,
+        get: async (m: Item) => m, until: async (m: Item) => m,
         capture: async () => {
           assert.equal(seed.total, 12000)
           return { id: 'p0', disks: { boot: 'frozen' } }
         },
-        stop: async m => ({ arrived: m }),
-        remove: async ({id}) => { freed.push(id) },
-        tunnel: async (_, guestPort) => {
+        stop: async (m: Item) => ({ arrived: m }),
+        remove: async ({id}: Item) => { freed.push(id) },
+        tunnel: async (_: Item, guestPort:number) => {
           assert.equal(guestPort, 8080)
           const socket = connect(port, '127.0.0.1')
           await once(socket, 'connect')
-          return { output: socket, write: async b => socket.write(b), end: async () => socket.end(), close: async () => socket.destroy() }
+          return { output: socket, write: async (b:Buffer) => socket.write(b), end: async () => socket.end(), close: async () => socket.destroy() }
         }
       }
     }

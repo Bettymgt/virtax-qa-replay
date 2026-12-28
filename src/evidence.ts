@@ -26,7 +26,8 @@ export type Source = {
   fork<T>(name: Branch, task: Task<T>): Promise<T>
 }
 export type Point = Source & {
-  mode: 'local' | 'virtax'
+  mode: 'local' | 'virtax' | 'sdk-test'
+  rpc?: Record<string,number>
   image?: string
   close(): Promise<void>
 }
@@ -37,6 +38,7 @@ export type Run<N extends Branch = Fork> = {
 export type Checkpoint = { id: string; runs: [Run<'D'>,Run<'E'>] }
 export type Report = {
   id: string; date: string; mode: Point['mode']; point: string; image?: string
+  rpc?: Record<string,number>
   browser: string; node: string; playwright: string; fixture: string; scenario: string
   runs: Run[]; verdict: ReturnType<typeof classify>; checkpoint?: Checkpoint
 }

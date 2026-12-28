@@ -66,7 +66,7 @@ function background(t,idx) {
   ctx.restore()
   text('QA Replay',112,65,27)
   text('/    VIRTAX HOLIDAY HACKATHON',276,63,15,pale,600,350,'left',true)
-  pill(run.mode==='local'?tr('LOCAL · ÉTAT SIMULÉ','LOCAL · SIMULATED STATE'):tr('VIRTAX · MACHINES RÉELLES','VIRTAX · REAL VM RUN'),918,35,304)
+  pill(run.mode==='local'?tr('LOCAL · ÉTAT SIMULÉ','LOCAL · SIMULATED STATE'):run.mode==='sdk-test'?tr('SDK VIRTAX · VM SIMULÉE','VIRTAX SDK · SIMULATED VM'):tr('VIRTAX · MACHINES RÉELLES','VIRTAX · REAL VM RUN'),918,35,304)
   line([[58,100],[1222,100]],'#ffffff21')
   const labels = tr(['LE DÉFAUT','LE TEST','REPLAY COMPLET','REPRISE CIBLÉE','RAPPORT','SOUS LE CAPOT','BILAN'],
     ['THE BUG','TEST CASE','FULL REPLAY','RESUME AT RETRY','REPORT','UNDER THE HOOD','RESULT'])
@@ -133,11 +133,17 @@ window.draw = t => {
     lines(tr(['Requêtes API, captures,','traces Playwright et','résultats par branche.'],['API calls, screenshots,','Playwright traces and','branch results.']),61,441,25,383,pale,400)
     image('detail'+k,455,139,760)
   } else if (idx===5) {
-    text(tr('Le rôle de Virtax','Where Virtax fits'),58,176,47)
+    text(run.mode==='sdk-test'?tr('Appels mesurés par virtax/testing','Calls recorded by virtax/testing'):tr('Le rôle de Virtax','Where Virtax fits'),58,176,47)
     const blocks=[
       ['machine.capture',tr('Capturer P0 puis P1 après la remise.','Capture P0, then P1 after the discount.')],
       ['disk.copy + image.point',tr('Reprendre chaque branche sur une copie de disque.','Resume each branch on a new disk copy.')],
       ['machine.tunnel',tr('Relier Playwright à la VM par un tunnel privé.','Connect Playwright through a private tunnel.')]]
+    if(run.mode==='sdk-test'){
+      const m = run.rpc
+      blocks[0][1] = tr(m['Machine.Capture']+' points sur '+m['Machine.Create']+' machines simulées.',m['Machine.Capture']+' checkpoints across '+m['Machine.Create']+' simulated machines.')
+      blocks[1][1] = tr(m['Disk.Copy']+' copies du disque de démarrage.',m['Disk.Copy']+' copies of the frozen boot disks.')
+      blocks[2][1] = tr(m['Inside.Tunnel']+' flux privés entre le test et la boutique.',m['Inside.Tunnel']+' private streams between the test and the store.')
+    }
     blocks.forEach(([fn,label],i)=>{
       const y=219+i*98
       ctx.save();ctx.globalAlpha*=ease((time-i*.85)*2)
@@ -146,7 +152,7 @@ window.draw = t => {
       text(label,504,y+48,24,white,400,690)
       ctx.restore()
     })
-    text(run.mode==='local'?tr('Adaptateur TypeScript préparé. Validation sur KVM encore nécessaire.','TypeScript adapter ready for testing. A real KVM run is still required.'):tr('Exécution sur le cluster Virtax.','Executed on the Virtax cluster.'),60,575,25,pale,400)
+    text(run.mode==='local'?tr('Adaptateur TypeScript préparé. Validation sur KVM encore nécessaire.','TypeScript adapter ready for testing. A real KVM run is still required.'):run.mode==='sdk-test'?tr('Après nettoyage, le simulateur ne conserve aucune machine, aucun point, aucun disque.','After cleanup, the simulator has zero machines, points or disks left.'):tr('Exécution sur le cluster Virtax.','Executed on the Virtax cluster.'),60,575,25,pale,400)
   } else {
     text('QA Replay',60,245,80)
     lines(tr(['2 points de reprise.','5 exécutions isolées.'],['2 checkpoints.','5 isolated runs.']),60,351,54,590,mint)

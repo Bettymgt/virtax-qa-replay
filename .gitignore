@@ -8,3 +8,5 @@ cluster.toml
 local-config/
 *.mp4
 *.zip
+
+.npm-cache/

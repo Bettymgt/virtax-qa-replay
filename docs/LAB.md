@@ -10,9 +10,9 @@ The [installer](https://github.com/boxd-sh/virtax/blob/v0.1.24/installer/node/in
 
 No automatic installer is provided. The [one-server documentation](https://docs.virtax.dev/setup/install/one-server) warns that the installer has no uninstall command. Reserve a disposable personal machine.
 
-## 2. Optional protocol check
+## 2. Protocol check
 
-For a separate environment where the official `virtax@0.1.24` npm package is already available, run `node tools/sdk-contract.ts`. This uses the SDK's own `virtax/testing` fake control plane on loopback. It exercises capture, readiness, disk copy, resume and cleanup. It does not boot a guest. This optional check has not yet been executed in the development cloud.
+For a separate environment where the official `virtax@0.1.24` npm package is already available, run `node tools/sdk-contract.ts`. This uses the SDK's own `virtax/testing` fake control plane on loopback. It exercises capture, readiness, disk copy, resume and cleanup. It does not boot a guest. This check passed in the development cloud. The full command `npm run demo:sdk` also uses the official simulator with a custom loopback guest tunnel. It runs both real Playwright and real HTTP calls without a virtual machine.
 
 ## 3. Real run, only after the personal lab is approved and provisioned
 

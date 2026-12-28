@@ -1,3 +1,4 @@
+type Item = { id: string }
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
@@ -33,16 +34,16 @@ test('five-branch run through the private TCP bridge releases all handles', {tim
     disk: {
       fromImage: async () => disk(),
       copy: async (frozen: string) => { assert.ok(saved.has(frozen));return disk() },
-      remove: async ({id}) => assert.ok(disks.delete(id))
+      remove: async ({id}: Item) => assert.ok(disks.delete(id))
     },
     image: {
-      oci: async d => ({disk:d.id}),
-      point: async (point,{disk}) => ({point:point.id,disk:disk.id})
+      oci: async (d: Item) => ({disk:d.id}),
+      point: async (point: Item,{disk}: {disk:Item}) => ({point:point.id,disk:disk.id})
     },
-    waitForReady: async p => ({...p,ready:true}),
-    point: { remove: async ({id}) => assert.ok(saved.delete(id)) },
+    waitForReady: async (p: Item) => ({...p,ready:true}),
+    point: { remove: async ({id}: Item) => assert.ok(saved.delete(id)) },
     machine: {
-      create: async ({from,devices}) => {
+      create: async ({from,devices}: {from:{disk:string,point?:string},devices?:unknown}) => {
         assert.ok(disks.has(from.disk))
         assert.equal(devices,undefined)
         const state = from.point ? JSON.parse(saved.get(from.point)!) : cart.fresh()
@@ -52,22 +53,22 @@ test('five-branch run through the private TCP bridge releases all handles', {tim
         machines.set(id,{state,server,port})
         return {id,phase:'running'}
       },
-      capture: async m => {
+      capture: async (m: Item) => {
         const id = 'pnt_' + (++uid)
         saved.set(id,JSON.stringify(machines.get(m.id)!.state))
         return {id,disks:{boot:id}}
       },
-      get: async m => m, until: async m => m, stop: async m => ({ arrived: m }),
-      remove: async m => {
+      get: async (m: Item) => m, until: async (m: Item) => m, stop: async (m: Item) => ({ arrived: m }),
+      remove: async (m: Item) => {
         await machines.get(m.id)!.server[Symbol.asyncDispose]()
         machines.delete(m.id)
       },
-      tunnel: async (m,port) => {
+      tunnel: async (m:Item,port:number) => {
         assert.equal(port,8080)
         const socket = connect(machines.get(m.id)!.port,'127.0.0.1')
         await once(socket,'connect')
         streams++
-        return {output:socket, write: async b => socket.write(b), end: async () => socket.end(),
+        return {output:socket, write: async (b:Buffer) => socket.write(b), end: async () => socket.end(),
           close: async () => { streams--;socket.destroy() }}
       }
     }

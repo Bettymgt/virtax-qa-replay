@@ -1,6 +1,6 @@
 {
   "name": "virtax-qa-replay",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,17 +11,17 @@
     "test": "node --test --test-concurrency=2 test/*.test.ts",
     "verify": "node src/verify.ts",
     "film": "node film/build.ts",
-    "sdk:check": "node tools/sdk-contract.ts"
+    "sdk:check": "node tools/sdk-contract.ts",
+    "typecheck": "tsc --noEmit",
+    "demo:sdk": "node src/run.ts --sdk-test",
+    "repeat:sdk": "node tools/repeat.ts 5 --sdk-test"
   },
   "dependencies": {
-    "playwright": "1.62.1"
-  },
-  "peerDependencies": {
+    "playwright": "1.62.1",
     "virtax": "0.1.24"
   },
-  "peerDependenciesMeta": {
-    "virtax": {
-      "optional": true
-    }
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "24.10.1"
   }
 }

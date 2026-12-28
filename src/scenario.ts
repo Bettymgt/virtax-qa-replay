@@ -10,7 +10,10 @@ export const playwrightVersion: string = require('playwright/package.json').vers
 export async function launch(): Promise<Browser> {
   const { chromium } = require('playwright')
   const executablePath = process.env.QA_CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
-  return chromium.launch({ executablePath })
+  // The browser never needs the control-plane credential or endpoint.
+  const env = Object.fromEntries(Object.entries(process.env)
+    .filter(([name]) => !name.startsWith('VIRTAX_') && !name.startsWith('QA_')))
+  return chromium.launch({ executablePath, env })
 }
 
 export async function exercise<N extends Branch>(

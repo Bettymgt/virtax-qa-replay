@@ -1,5 +1,5 @@
 // Build an offline screencast from a verified run and its actual report controls.
-import { readFile, mkdir, writeFile } from 'node:fs/promises'
+import { readFile, mkdir, writeFile, rename } from 'node:fs/promises'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
@@ -41,8 +41,9 @@ try {
     }
   } else {
     const file = join(output, 'QA-Replay-'+language+'.mp4')
+    const temporary = file + '.' + process.pid + '.mp4'
     const encoder = spawn('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
-      '-an','-vcodec','libx264','-threads','2','-preset','veryfast','-crf','15','-pix_fmt','yuv420p','-movflags','+faststart',file],
+      '-an','-vcodec','libx264','-threads','2','-preset','veryfast','-crf','15','-pix_fmt','yuv420p','-movflags','+faststart',temporary],
       {stdio:['pipe','ignore','inherit']})
     const end = once(encoder, 'close')
     try {
@@ -52,6 +53,7 @@ try {
       }
     } finally { encoder.stdin.end() }
     if ((await end)[0]!==0) throw Error('Video encoding failed')
+    await rename(temporary,file)
     console.log(file)
   }
 } finally { await browser.close() }

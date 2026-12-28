@@ -2,7 +2,7 @@
 
 ## Consulter la démonstration
 
-Le dossier privé livré contient deux vidéos de 64 secondes et le rapport dans `artifacts/5d4ca448dba/rapport.html`. Sur iPad, ouvrir d’abord la vidéo FR. Dans un navigateur, les cartes A, B et C montrent les captures et mesures de chaque branche. La zone P1 compare l’état avant et après le clic sur deux copies du panier. Le bouton « Essayer le bug » active une petite démonstration locale si le lecteur autorise JavaScript. Les aperçus PNG restent consultables sans script.
+Le dossier privé livré contient deux vidéos de 64 secondes et le rapport dans `artifacts/f655309a32e/rapport.html`. Sur iPad, ouvrir d’abord la vidéo FR. Dans un navigateur, les cartes A, B et C montrent les captures et mesures de chaque branche. La zone P1 compare l’état avant et après le clic sur deux copies du panier. Le bouton « Essayer le bug » active une petite démonstration locale si le lecteur autorise JavaScript. Les aperçus PNG restent consultables sans script.
 
 Le rapport compare une reproduction complète et une reprise juste avant le second envoi du coupon. Le reçu créé en mémoire lors de la première remise sert de témoin. Il doit être identique en A, D et E. Le test modifie volontairement la règle métier en C et E pour vérifier le correctif. Aucune IA ne corrige automatiquement la boutique.
 
@@ -38,6 +38,6 @@ Les données à partager sont les résultats techniques sans noms de compte, nom
 
 ## Utilisation par un développeur
 
-Dans un environnement déjà équipé, consulter le [README](../README.md) et les [contrôles du laboratoire](LAB.md). Le mode local ignore la configuration des clusters. Le mode Virtax exige une confirmation de laboratoire personnel, une image identifiée par son empreinte et une connexion HTTPS de confiance. Il reste à tester.
+Dans un environnement déjà équipé, consulter le [README](../README.md) et les [contrôles du laboratoire](LAB.md). Le mode local ignore la configuration des clusters. Le mode `npm run demo:sdk` utilise le client officiel virtax 0.1.24 et le simulateur virtax/testing. Le simulateur gère les objets du cluster, tandis que le projet relie le tunnel à une boutique locale et copie son état à chaque capture. La démo fournie emploie ce deuxième mode. Le mode Virtax exige une confirmation de laboratoire personnel, une image identifiée par son empreinte et une connexion HTTPS de confiance. Il reste à tester.
 
 Le paquet de preuves est privé. Il ne doit pas être publié en bloc. L’historique Git est conservé dans le fichier bundle livré séparément et dans le ZIP. Pour le restaurer plus tard sur une machine de développement personnelle déjà équipée de Git, utiliser `git clone QA-Replay.bundle qa-replay`. Cette copie n’est reliée à aucun dépôt GitHub.

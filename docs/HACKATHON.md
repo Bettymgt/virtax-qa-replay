@@ -25,7 +25,7 @@ Masquer tout secret, toute donnée personnelle et les coordonnées de l’infras
 
 ## Conditions restantes
 
-- Contrôler le SDK et les capacités du serveur personnel. Exécuter un cycle complet sur Virtax et vérifier le nettoyage.
+- Le SDK a passé les essais sur virtax/testing. Contrôler les capacités du serveur personnel. Exécuter un cycle complet sur Virtax et vérifier le nettoyage.
 - Relire le code, la mention de Codex et les règles à jour. La confirmation d’usage de Codex vient du participant.
 - Vérifier l’inscription et les obligations Discord et GitHub avec le participant.
 - Après accord explicite du participant seulement, préparer un dépôt public contenant le README, les instructions et les nouveautés, puis un lien accessible vers une vidéo de trois minutes maximum. La démonstration hébergée est facultative.

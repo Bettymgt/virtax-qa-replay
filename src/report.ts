@@ -65,12 +65,13 @@ export async function render(r: Report, dir: string) {
   const [a,b] = r.runs
   const equal = a.fingerprint === b.fingerprint
   const local = r.mode === 'local'
+  const simulated = r.mode === 'sdk-test'
   return `<!doctype html><html lang="fr"><head><meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'sha256-${hash}'; style-src 'unsafe-inline'">
   <title>QA Replay · Coupon HIVER20</title><style>${css}</style></head>
   <body><header><div class="wrap"><div class="brand"><span>${icon('brand')}</span>QA Replay</div>
-  <div class="mode">${local?'Local · Snapshot simulé':'Virtax · Point de VM'}</div></div></header>
+  <div class="mode">${local?'Local · Snapshot simulé':simulated?'SDK Virtax · VM simulée':'Virtax · Point de VM'}</div></div></header>
   <main class="wrap"><div class="kicker">PANIER &nbsp; / &nbsp; TEST 01</div>
   <h1>Un coupon, une seule remise</h1>
   <p>Le code <b>HIVER20</b> doit retirer 20 € du panier, même après deux envois.</p>
@@ -97,8 +98,9 @@ export async function render(r: Report, dir: string) {
   ${(await Promise.all(r.runs.map(run=>detail(run,dir)))).join('')}
   </fieldset>
   ${await checkpointPanel(r,dir)}
+  ${simulated && r.rpc ? `<details open><summary>Appels du SDK Virtax · simulation locale</summary><p>Le client a créé ${r.rpc['Machine.Create']} machines simulées, capturé ${r.rpc['Machine.Capture']} points et copié ${r.rpc['Disk.Copy']} disques. Les requêtes HTTP ont emprunté ${r.rpc['Inside.Tunnel']} flux de tunnel. Le simulateur confirme le nettoyage des machines, points et disques.</p></details>` : ''}
   <details><summary>Données de l’exécution</summary><p>Montants en centimes. L’empreinte compare l’état de départ, les deux envois, les totaux de l’API et de l’écran, puis le nombre de remises. Les durées et identifiants sont exclus.</p>
   <pre>${escape(JSON.stringify(r,null,2))}</pre></details>
-  <footer>${local?'Copie de l’état du panier en mémoire. Aucune VM Virtax utilisée.':'Machines issues de deux points Virtax successifs.'}<br>Chromium ${escape(r.browser)} · Playwright ${escape(r.playwright)} · ${escape(r.date.slice(0,16).replace('T',' '))} UTC</footer>
+  <footer>${local?'Copie de l’état du panier en mémoire. Aucune VM Virtax utilisée.':simulated?'Client Virtax réel et service virtax/testing. État de la boutique simulé en mémoire.':'Machines issues de deux points Virtax successifs.'}<br>Chromium ${escape(r.browser)} · Playwright ${escape(r.playwright)} · ${escape(r.date.slice(0,16).replace('T',' '))} UTC</footer>
   </main><script>${script}</script></body></html>`
 }

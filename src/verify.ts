@@ -17,7 +17,12 @@ export async function verify(dir: string) {
   assert.equal(await digest(dir), await readFile(join(dir,'SHA256SUMS'),'utf8'), 'Artifact checksum mismatch')
   const report: Report = JSON.parse(await readFile(join(dir,'manifest.json'),'utf8'))
   assert.ok(report.checkpoint)
-  assert.ok(report.mode === 'local' || report.mode === 'virtax')
+  assert.ok(['local','sdk-test','virtax'].includes(report.mode))
+  if(report.mode==='sdk-test') {
+    for(const [key,count] of Object.entries({'Machine.Create':6,'Machine.Remove':6,'Machine.Capture':2,'Point.Remove':2,'Disk.Copy':5,'Disk.Remove':6}))
+      assert.equal(report.rpc?.[key],count,key)
+    assert.ok((report.rpc?.['Inside.Tunnel']??0)>0)
+  }
   assert.equal(report.runs.length,3)
   assert.equal(report.checkpoint.runs.length,2)
   checkContinuations(report.runs, report.checkpoint)
