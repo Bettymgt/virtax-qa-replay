@@ -1,53 +1,65 @@
 # Virtax QA Replay
 
-Prototype privé du Virtax Holiday Hackathon, 28 décembre 2026.
+**Can we reproduce a failure without repeating the steps that set it up?** A synthetic store accepts the same €20 coupon twice. QA Replay compares a full reproduction with a retry from the instant just before the second submission. Playwright checks what a shopper sees against what the HTTP API reports.
 
-**La démonstration fournie a tourné en mode local.** Les requêtes HTTP, les clics Chromium, les captures et les traces Playwright sont réels. Seul l’état du panier est copié en mémoire. Le parcours sur un cluster Virtax reste à valider avant toute candidature.
+**Status · 28 December 2026.** Working local prototype. The HTTP calls and Chromium sessions are real. In local mode a snapshot contains serialized cart state. The TypeScript adapter for Virtax 0.1.24, its private TCP bridge and a second checkpoint are implemented. The actual SDK and a KVM-backed Virtax cluster still need validation. The local demo does not qualify as a live Virtax run.
 
-## Lire la démonstration sur tablette
+[Guide en français](docs/FR.md) · [Lab validation](docs/LAB.md) · [Hackathon requirements](https://virtax.dev/hackathon/)
 
-Ouvrir `artifacts/2eea4960b06/rapport.html` dans un navigateur. Les trois cartes affichent le journal et la capture correspondante. Si JavaScript est autorisé, toucher **Essayer le bug**, **Appliquer HIVER20**, puis **Renvoyer le code**. Le calcul manuel réutilise la fonction de remise du serveur. Il ne relance ni Playwright ni une machine. Les fichiers `artifacts/820.png` et `artifacts/comparaison.png` montrent le résultat même dans un lecteur qui bloque les scripts. Le fichier HTML ne demande aucun accès réseau.
+## What is new
 
-## Expérience
+Created during the Holiday Hackathon with Codex assistance. New work includes the synthetic store, the two-checkpoint experiment, full versus resumed comparisons, TypeScript orchestration, TCP relay, evidence verifier, touch report, tests and bilingual film generator. The project uses Playwright, Node.js, Chromium and the optional Virtax SDK. The store intentionally includes a faulty code path and a corrected variant for the same coupon. It uses no real customer data.
 
-Une boutique de test reçoit un panier synthétique à 120 €. Une requête API applique un coupon de 20 €, puis un utilisateur le saisit une seconde fois dans Chromium. La règle métier exige que le second envoi laisse le total à 100 €.
+## Reproduce locally
 
-| Exécution | Variante | Premier envoi | Second envoi | GET final | Écran |
-|---|---|---:|---:|---:|---:|
-| A | Erreur volontaire | 100 € | 80 € | 80 € | 80 € |
-| B | Même scénario depuis P0 | 100 € | 80 € | 80 € | 80 € |
-| C | Vérification de l’utilisation antérieure du code | 100 € | 100 € | 100 € | 100 € |
-
-Chaque branche utilise un nouveau serveur ou une nouvelle VM et un contexte Chromium vierge. Le point P0 est préparé avant tout envoi du coupon. La variante C active le correctif de démonstration par `POST /patch` après restauration. Les chemins de préparation et de correction sont propres à ce laboratoire local.
-
-L’empreinte SHA-256 compare sept observations ordonnées, exprimées en centimes ou en nombre d’utilisations. Elle ignore les identifiants, les temps de réponse et les pixels. Elle établit l’égalité de ces mesures sans garantir l’identité de l’état complet des machines. Les trois branches s’exécutent en série. Un bilan validé exige le défaut attendu en A, une empreinte identique en B et le résultat corrigé en C.
-
-## Relancer en local dans un environnement déjà équipé
-
-Prérequis utilisés pendant le développement — Node.js 24.22.3, Playwright 1.62.1 et Chromium 156.0.8078.79. Node exécute les fichiers TypeScript directement en retirant les annotations. La vérification statique par le compilateur TypeScript reste à effectuer. Le projet cherche Chromium dans `QA_CHROMIUM`, puis dans `/usr/bin/chromium`, puis via Playwright. Les dépendances et le navigateur ne sont pas inclus dans l’archive.
+Use an isolated directory with Node.js 24.12 or later, Playwright 1.62.1 and Chromium available. The tested Node runtime was 24.22.3. Set `QA_CHROMIUM` to an existing browser executable if needed. The fallback is /usr/bin/chromium, then the Playwright browser. The repository ships source, not a package cache. A fresh authorized development machine can resolve the dependency from package.json with `npm install --ignore-scripts`. A separate browser executable is required. No package or browser installation is needed to read the exported HTML.
 
 ```sh
-node --test test/*.test.ts
+node --test --test-concurrency=2 test/*.test.ts
 node src/run.ts
 ```
 
-Le mode par défaut fonctionne sur la boucle locale et ne consulte aucun identifiant Virtax. Le répertoire `artifacts/<id>/` contient le rapport HTML, le manifeste JSON avec versions et empreintes des fichiers, trois captures PNG et trois traces ZIP Playwright. Une divergence ou une erreur d’infrastructure donne un code de sortie non nul. Les traces restent privées. La démo n’utilise aucune donnée professionnelle.
+The runner prints the directory under `artifacts/`. Open its `rapport.html` in a browser. Replace RUN below with the printed ID.
 
-## Adaptateur Virtax expérimental
+```sh
+node src/verify.ts artifacts/RUN
+node tools/repeat.ts 5
+```
 
-La commande distincte `node src/run.ts --virtax` est réservée à une phase ultérieure, sur un laboratoire personnel autorisé et déjà provisionné. Elle crée et supprime des ressources. Le SDK TypeScript `virtax` 0.1.24 doit alors être disponible. Le mode refuse de démarrer sans les paramètres suivants.
+The first command requires only Node. It checks 18 file digests, the JSONL event stream, the point ancestry, the seven observations per branch, independent instance IDs and the receipt shared by A, D and E. These checks detect inconsistent artifacts. They do not authenticate the producer. The second command starts five fresh local suites, checking all five branch fingerprints across runs.
 
-- `QA_LAB=personal` demande explicitement le mode laboratoire.
-- `VIRTAX_API` désigne le point d’accès HTTPS du laboratoire.
-- `VIRTAX_API_KEY` est fournie au processus local uniquement. Ne jamais la copier dans le dépôt, le rapport ou le navigateur.
-- `QA_IMAGE` identifie une image Node officielle compatible, de la forme `docker.io/library/node@sha256:<64 caractères hexadécimaux>`, avec Node dans `/usr/local/bin/node`.
+## The experiment
 
-Le scénario crée un disque OCI, démarre la boutique puis charge le panier via un tunnel SDK. Il capture un point, attend sa disponibilité et supprime la machine source. Chaque branche copie le disque de démarrage figé, reprend le même point via `image.point` et ouvre un tunnel privé vers le port 8080 de la VM. Aucun port public n’est alloué. Une fois les mesures enregistrées, les machines et disques temporaires sont supprimés puis le point P0 est libéré. Ce prototype rejoue le scénario dans une même session, il ne conserve pas de VM pour le lendemain.
+| Branch | Initial state | Action | Browser and API |
+|---|---|---|---|
+| A · control | P0, €120 | Redeem via API, capture P1, retry in Chromium | €80, defect |
+| B · replay | P0, €120 | Repeat both submissions | €80, same defect |
+| C · fixed | P0, €120 | Enable the guard, repeat both submissions | €100 |
+| D · resume | P1, €100 | Retry only | €80 |
+| E · resume fixed | P1, €100 | Enable the guard, retry only | €100 |
 
-Après une interruption brutale ou une réponse réseau ambiguë, vérifier dans le laboratoire les ressources portant le label `replay` égal à l’identifiant affiché. La libération automatique couvre les identifiants reçus avant une exception. Elle ne garantit pas la récupération des créations sans réponse. Vérifier également l’espace libre après exécution.
+The store creates a random receipt **inside the application** on the first redemption. It is not written to a database. Restoring P1 must preserve that exact receipt, a total of €100 and one prior redemption. A new browser is opened on each branch. The browser session itself is never part of a VM point. This isolates server state from browser history. The guard checks whether the cart has already used this coupon. Activating it is a controlled test fixture change, not automatic bug repair.
 
-## Ce qui a été réalisé et contrôlé
+The evidence fingerprint covers the starting price and use count, the amount after the first redemption, the retry response, the final API and UI totals and the final use count. For D and E, the starting observation is inherited. Comparisons with A and C therefore normalize only the initial pair. Durations, IDs and random receipts are checked separately or excluded. A matching fingerprint is evidence about these observations only.
 
-L’orchestrateur, la boutique synthétique, la comparaison, les tests, le rapport tactile et l’adaptateur ont été développés avec l’assistance de Codex pendant cette édition. Neuf tests locaux passent, dont les tests du relais TCP avec un double du client Virtax, les échecs de capture et de clonage, et les parcours tactiles émulés sous Chromium. Le SDK réel, KVM, les snapshots de VM et Safari sur iPad physique restent à valider. Aucun serveur n’a été loué ni provisionné.
+## How Virtax is used
 
-Références — [règlement](https://virtax.dev/hackathon/), [points](https://docs.virtax.dev/concepts/points), [SDK](https://docs.virtax.dev/reference/typescript-sdk), [sources v0.1.24](https://github.com/boxd-sh/virtax/tree/v0.1.24/sdk/typescript), [installation sur un serveur](https://docs.virtax.dev/setup/install/one-server).
+1. Create a disk from a specific Node OCI image. Start the in-memory store without a public network adapter. Seed it through a loopback bridge backed by `machine.tunnel`.
+2. Run `machine.capture` and wait for a ready P0. Dispose of the source machine. For each fork, copy the frozen boot disk, wait, then use `image.point` and `machine.create`.
+3. Inside A, capture P1 after the API response and before the browser retry. P1 stays available when A is deleted. Resume D and E independently from P1.
+4. Close listeners, stop and remove machines, release owned disks and points, and close the client. The design keeps points only until the suite ends. Run labels help identify leftovers after abrupt interruption.
+
+See [the lab guide](docs/LAB.md) before using the opt-in lab mode. There is no automatic cloud provisioning. The CLI fails if required lab settings are missing. The local tests replace the SDK boundary, exercise real sockets and check cleanup after failures. Node executes TypeScript by stripping annotations. Static type-checking is still pending.
+
+## Review and film
+
+Each successful run saves five traces, ten PNGs, a manifest, an event log, a self-contained HTML report and SHA256SUMS. The trace ZIPs can be opened in an existing local Playwright trace viewer. Do not publish raw traces from a private lab without review.
+
+With FFmpeg including libx264 and the browser available, run the commands below to regenerate the two silent 64-second videos. They use actual screenshots and results from a verified run. Local footage stays visibly labeled as simulated.
+
+```sh
+node film/build.ts artifacts/RUN en
+node film/build.ts artifacts/RUN fr
+```
+
+For a contest entry, record a real Virtax run and preserve evidence of the cluster lifecycle. The sample videos and test bundle are development artifacts.
