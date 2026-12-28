@@ -2,7 +2,7 @@ import { once } from 'node:events'
 import type { Server } from 'node:net'
 import { randomUUID } from 'node:crypto'
 import cart from './cart.cjs'
-import { sha, type Point } from './evidence.ts'
+import { sha, type Point, type Source } from './evidence.ts'
 
 export async function loopback(server: Server) {
   server.listen(0, '127.0.0.1')
@@ -24,16 +24,19 @@ export async function localPoint(): Promise<Point> {
   try {
     await seed(await loopback(source))
   } finally { await source[Symbol.asyncDispose]() }
-  const snapshot = JSON.stringify(state)
   let closed = false
-  return {
-    id: 'local-' + sha(snapshot).slice(0, 12), mode: 'local',
-    async fork(name, task) {
-      if (closed) throw Error('Point closed')
-      const server = cart.storefront(JSON.parse(snapshot))
-      try { return await task(await loopback(server), name + '-' + randomUUID()) }
-      finally { await server[Symbol.asyncDispose]() }
-    },
-    async close() { closed = true }
+  function freeze(current: typeof state): Source {
+    const snapshot = JSON.stringify(current)
+    return {
+      id: 'local-' + sha(snapshot).slice(0, 12),
+      async fork(name, task) {
+        if (closed) throw Error('Point closed')
+        const copy = JSON.parse(snapshot)
+        const server = cart.storefront(copy)
+        try { return await task(await loopback(server), name + '-' + randomUUID(), async () => freeze(copy)) }
+        finally { await server[Symbol.asyncDispose]() }
+      }
+    }
   }
+  return { ...freeze(state), mode: 'local', async close() { closed = true } }
 }

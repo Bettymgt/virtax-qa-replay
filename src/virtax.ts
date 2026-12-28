@@ -2,9 +2,14 @@ import { readFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { once } from 'node:events'
 import { setTimeout as sleep } from 'node:timers/promises'
-import type { Client, OciMachine } from 'virtax'
+import type { Client, OciMachine, OciPoint } from 'virtax'
 import { loopback, seed } from './local.ts'
-import type { Fork, Point } from './evidence.ts'
+import type { Branch, Point, Source, Task } from './evidence.ts'
+
+export function guestArgs(fixture: string, port = 8080) {
+  return ['--input-type=commonjs', '-e', fixture +
+    "\nconst guest = storefront(fresh()).listen(" + port + ", '127.0.0.1', () => process.send?.(guest.address().port))"]
+}
 
 export function labOptions(env: NodeJS.ProcessEnv) {
   if (env.QA_LAB !== 'personal') throw Error('Set QA_LAB=personal only for a dedicated personal lab')
@@ -88,37 +93,39 @@ export async function captureLab(c: Client, image: string, run: string): Promise
     scope.defer(() => c.disk.remove(disk))
     const from = await c.image.oci(disk, limit())
     const source = new AsyncDisposableStack()
-    let point
+    // Hold each point until the end of the suite, even after its source VM is gone.
+    async function capture(vm: OciMachine, name: string): Promise<OciPoint> {
+      const pending = await c.machine.capture(vm, meta(name))
+      scope.defer(() => c.point.remove(pending))
+      const ready = await c.waitForReady(pending, limit())
+      if (!ready.ready || ready.doubtful || ready.failed || !ready.disks.boot) throw Error('Unusable point ' + ready.id)
+      return ready
+    }
+    let point: OciPoint
     try {
       // The guest needs no network adapter. Its only listener is on loopback.
       const vm = await c.machine.create({ ...meta('source'), from,
-        command: ['/usr/local/bin/node'], args: ['--input-type=commonjs', '-e',
-          fixture + "\nstorefront(fresh()).listen(8080, '127.0.0.1')"] })
+        command: ['/usr/local/bin/node'], args: guestArgs(fixture) })
       await running(c, vm, source)
       await through(c, vm, prepare)
-      const pending = await c.machine.capture(vm, meta('p0'))
-      scope.defer(() => c.point.remove(pending))
-      point = await c.waitForReady(pending, limit())
-      if (!point.ready || point.doubtful || point.failed || !point.disks.boot) throw Error('Unusable point ' + point.id)
+      point = await capture(vm, 'p0')
     } finally { await source.disposeAsync() }
-    const p0 = point
-    return {
-      mode: 'virtax', id: p0.id, image,
-      async fork<T>(name: Fork, task: (url: string, instance: string) => Promise<T>) {
+    function resume(parent: OciPoint): Source {
+      return { id: parent.id, async fork<T>(name: Branch, task: Task<T>) {
         if (scope.disposed) throw Error('Point closed')
         const clone = new AsyncDisposableStack()
         try {
-          const boot = await c.disk.copy(p0.disks.boot, meta(name))
+          const boot = await c.disk.copy(parent.disks.boot, meta(name))
           clone.defer(() => c.disk.remove(boot))
           await c.waitForReady(boot, limit())
-          const from = await c.image.point(p0, { disk: boot, ...limit() })
+          const from = await c.image.point(parent, { disk: boot, ...limit() })
           const vm = await c.machine.create({ ...meta(name), from })
           await running(c, vm, clone)
-          return await through(c, vm, url => task(url, vm.id))
+          return await through(c, vm, url => task(url, vm.id, async () => resume(await capture(vm, 'after-' + name))))
         } finally { await clone.disposeAsync() }
-      },
-      close: () => scope.disposeAsync()
+      } }
     }
+    return { ...resume(point), mode: 'virtax', image, close: () => scope.disposeAsync() }
   } catch (error) {
     await scope.disposeAsync()
     throw error

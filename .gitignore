@@ -2,3 +2,9 @@ artifacts/
 node_modules/
 .env*
 .virtax-state/
+*.pem
+*.key
+cluster.toml
+local-config/
+*.mp4
+*.zip

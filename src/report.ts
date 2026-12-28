@@ -1,3 +1,4 @@
+import { checkpointPanel } from './checkpoint.ts'
 import { readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import cart from './cart.cjs'
@@ -95,8 +96,9 @@ export async function render(r: Report, dir: string) {
   </div>
   ${(await Promise.all(r.runs.map(run=>detail(run,dir)))).join('')}
   </fieldset>
+  ${await checkpointPanel(r,dir)}
   <details><summary>Données de l’exécution</summary><p>Montants en centimes. L’empreinte compare l’état de départ, les deux envois, les totaux de l’API et de l’écran, puis le nombre de remises. Les durées et identifiants sont exclus.</p>
   <pre>${escape(JSON.stringify(r,null,2))}</pre></details>
-  <footer>${local?'Copie de l’état du panier en mémoire. Aucune VM Virtax utilisée.':'Machines créées depuis le même point Virtax.'}<br>Chromium ${escape(r.browser)} · Playwright ${escape(r.playwright)} · ${escape(r.date.slice(0,16).replace('T',' '))} UTC</footer>
+  <footer>${local?'Copie de l’état du panier en mémoire. Aucune VM Virtax utilisée.':'Machines issues de deux points Virtax successifs.'}<br>Chromium ${escape(r.browser)} · Playwright ${escape(r.playwright)} · ${escape(r.date.slice(0,16).replace('T',' '))} UTC</footer>
   </main><script>${script}</script></body></html>`
 }

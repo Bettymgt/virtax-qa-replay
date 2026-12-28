@@ -100,3 +100,17 @@ button:hover{background:#324560}
 #reset{background:#ecf0f7;color:#364962}
 @media(max-width:730px){#try{margin:8px 0 0}#manual{padding:16px}.actions button{flex:auto}.twins>div{padding:11px;font-size:13px}}
 @media print{#manual,#try{display:none}}
+.checkpoint{padding:26px;margin-top:18px;border:1px solid var(--line);border-radius:19px;background:white}
+.checkpoint .kicker{margin:0 0 8px;line-height:1.55}
+.checkpoint h2{font-size:26px;letter-spacing:-.7px}
+.checkpoint p{font-size:15px;max-width:76ch}
+.switch{display:inline-flex;background:#e9eef4;border-radius:12px;padding:4px;gap:4px;margin:20px auto}
+.switch label{display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:14px;font-weight:600;min-height:44px;padding:0 18px;border-radius:9px}
+#before:checked~.switch [for=before],#after:checked~.switch [for=after]{background:#17283f;color:#fff}
+#before:checked~.pair .after,#after:checked~.pair .before{display:none}
+#before:focus-visible~.switch [for=before],#after:focus-visible~.switch [for=after]{outline:3px solid #3587ac}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.compare>div{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.compare h3{margin:0}.compare b{font-size:19px}.compare .after:is(b){color:var(--green)}.compare:first-of-type .after:is(b){color:#bb3845}
+.compare small{margin-top:10px}.checkpoint .finding{margin:20px 0 0;padding:16px;background:#eff4f9;border-radius:12px;max-width:none;color:#354963}
+@media(max-width:680px){.checkpoint{padding:16px}.pair{grid-template-columns:auto}.switch label{font-size:13px;padding:0 10px}.checkpoint h2{font-size:21px}}

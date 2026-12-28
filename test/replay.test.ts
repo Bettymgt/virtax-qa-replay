@@ -34,7 +34,7 @@ test('diagnosis uses all observations and the initial state, not just the final 
   assert.equal(classify(failure, { ...failure, initial: { total: 8000, uses: 2 } }, fixed), 'different')
   assert.equal(classify(fixed, fixed, fixed), 'absent')
   assert.equal(classify(failure, failure, { ...fixed, ui: 8000 }), 'unfixed')
-  assert.equal(fingerprint(failure), fingerprint({ uses: 2, ...failure }))
+  assert.equal(fingerprint(failure), fingerprint({ uses: 2, api: 8000, ui: 8000, retry: 8000, first: 10000, initial: failure.initial }))
 })
 
 test('no accidental use of the cluster or floating image tag', () => {

@@ -27,6 +27,8 @@ function storefront(state) {
         break
       case 'POST /coupon/HIVER20':
         if (!state.total) { res.statusCode = 409; break }
+        // Generated once inside the running guest. No disk or external store.
+        if (state.uses === 0) state.receipt = require('node:crypto').randomUUID()
         redeem(state)
         break
       default:
