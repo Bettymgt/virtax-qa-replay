@@ -9,9 +9,11 @@ try {
   const c = await connect({endpoint:'qa-replay.invalid',apiKey:'local-fake-only'})
   try {
     const image = await c.image.oci('docker.io/library/node:24-bookworm-slim')
+    const owned = [image.disk]
     const create = async (parent?: OciPoint) => {
       if (!parent) return c.machine.create({from:image,command:['/usr/local/bin/node'],args:['-v']})
       const disk = await c.disk.copy(parent.disks.boot)
+      owned.push(disk.id)
       await c.waitForReady(disk)
       return c.machine.create({from:await c.image.point(parent,{disk})})
     }
@@ -44,7 +46,7 @@ try {
     assert.equal(instances.size,6)
     await c.point.remove(p1)
     await c.point.remove(p0)
-    for (const disk of await c.disk.list()) await c.disk.remove(disk)
+    for (const disk of owned) await c.disk.remove(disk)
     assert.equal((await c.disk.list()).length,0)
     assert.equal((await c.machine.list()).length,0)
     assert.equal((await c.point.list()).length,0)
