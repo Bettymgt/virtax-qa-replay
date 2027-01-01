@@ -91,7 +91,14 @@ else
   review "no kernel configuration for inspection"
 fi
 if [ "$(cat /proc/sys/kernel/modules_disabled 2>/dev/null)" = 1 ]; then block "module loading disabled"; fi
-dkmsver=$(dpkg-query -W -f='${Version}' dkms 2>/dev/null || rpm -q --qf '%{VERSION}' dkms 2>/dev/null)
+dkmsver=
+if command -v dpkg-query >/dev/null 2>&1; then
+  if [ "$(dpkg-query -W -f='${db:Status-Abbrev}' dkms 2>/dev/null)" = 'ii ' ]; then
+    dkmsver=$(dpkg-query -W -f='${Version}' dkms 2>/dev/null) || dkmsver=
+  fi
+elif command -v rpm >/dev/null 2>&1; then
+  dkmsver=$(rpm -q --qf '%{VERSION}' dkms 2>/dev/null) || dkmsver=
+fi
 if [ -n "$dkmsver" ] && at_least "$dkmsver" 3.0.11; then pass "DKMS $dkmsver"; else review "check DKMS >= 3.0.11"; fi
 if [ -d /sys/module/virtax_host ]; then pass "virtax_host visible"; else review "virtax_host not loaded (expected before provisioning)"; fi
 printf '\n'

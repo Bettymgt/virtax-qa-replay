@@ -22,7 +22,12 @@ chmod 700 "$work"
 cd "$work"
 command -v google-chrome >/dev/null
 sudo -n apt-get update -qq
-test -x /usr/sbin/sshd
+if [[ ! -x /usr/sbin/sshd ]]; then
+  # Never start the distribution's public SSH listener to run this local lab.
+  sudo -n systemctl mask --runtime ssh.service ssh.socket
+  sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssh-server
+  test -x /usr/sbin/sshd
+fi
 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg
 umask 077
 # Refuse to alter an existing SSH setup. The temporary server for the installer

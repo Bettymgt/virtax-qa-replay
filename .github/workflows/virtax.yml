@@ -30,6 +30,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Check KVM and reclaim unused SDK space on this GitHub VM
+        if: inputs.live && runner.environment == 'github-hosted'
+        env:
+          QA_RUNNER: ${{ runner.environment }}
+          QA_INSTALL_ON_DISPOSABLE_RUNNER: 'YES'
+        run: bash tools/runner-space.sh
+
       - name: Inspect Linux, KVM and available disk space
         shell: bash
         run: |

@@ -41,6 +41,16 @@ class LabPlan(unittest.TestCase):
         self.assertEqual(result.returncode, 2)
         self.assertIn("Refusing installation", result.stderr)
 
+    def test_refuse_space_preparation_on_other_hosts(self):
+        for extra in ({}, {"GITHUB_ACTIONS": "true", "RUNNER_ENVIRONMENT": "self-hosted",
+                           "QA_RUNNER": "github-hosted", "GITHUB_EVENT_NAME": "workflow_dispatch",
+                           "GITHUB_ACTOR": "me", "GITHUB_REPOSITORY_OWNER": "me",
+                           "QA_INSTALL_ON_DISPOSABLE_RUNNER": "YES"}):
+            result = subprocess.run(["bash", "tools/runner-space.sh"], env={"PATH": "/usr/bin:/bin", **extra},
+                                    cwd=ROOT, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Refusing space preparation", result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
