@@ -17,6 +17,14 @@ export async function digest(dir: string) {
 export async function verify(dir: string) {
   assert.equal(await digest(dir), await readFile(join(dir,'SHA256SUMS'),'utf8'), 'Artifact checksum mismatch')
   const report: Report = JSON.parse(await readFile(join(dir,'manifest.json'),'utf8'))
+  verifyObservations(report)
+  const all = [...report.runs,...report.checkpoint!.runs]
+  const log = await readFile(join(dir,'events.jsonl'),'utf8')
+  assert.deepEqual(log.trim().split('\n').map(s=>JSON.parse(s)),all)
+  return report
+}
+
+export function verifyObservations(report: Report) {
   assert.ok(report.checkpoint)
   assert.ok(['local','sdk-test','virtax'].includes(report.mode))
   if(report.mode==='sdk-test') {
@@ -31,13 +39,9 @@ export async function verify(dir: string) {
   assert.equal(report.point,report.runs[0].source)
   checkAudit(report)
   assert.ok([report.point,report.checkpoint.id].every(x => x.startsWith(report.mode==='local'?'local-':'pnt_')))
-  const all = [...report.runs,...report.checkpoint.runs]
-  const log = await readFile(join(dir,'events.jsonl'),'utf8')
-  assert.deepEqual(log.trim().split('\n').map(s=>JSON.parse(s)),all)
   const [a,b,c] = report.runs
   assert.equal(classify(a.evidence,b.evidence,c.evidence),report.verdict)
   assert.equal(report.verdict,'verified')
-  return report
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

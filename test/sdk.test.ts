@@ -6,6 +6,7 @@ import { mkdtemp, readFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { verify } from '../src/verify.ts'
+import { inspectManifest } from '../tools/verify-review.ts'
 import { checkAudit } from '../src/audit.ts'
 import { launch } from '../src/scenario.ts'
 
@@ -18,6 +19,9 @@ test('official virtax/testing control plane + API + Chromium and a complete clea
   assert.ok(id)
   const dir = join(cwd,'artifacts',id)
   const report = await verify(dir)
+  const manifest = join(dir, 'manifest.json')
+  await assert.rejects(inspectManifest(manifest, 'virtax'), /Unexpected backend/)
+  assert.deepEqual(await inspectManifest(manifest, 'sdk-test'), report)
   assert.equal(report.mode,'sdk-test')
   assert.deepEqual(report.audit?.remaining,{machines:0,disks:0,points:0})
   assert.equal(report.audit?.captures[1].of,report.runs[0].instance)

@@ -31,8 +31,12 @@ Open the printed `artifacts/<id>/rapport.html` in a browser. Select A, B and C t
 | `npm run demo:sdk` | Exercises the real TypeScript SDK and simulated control plane, including disk and point APIs |
 | `npm run repeat:sdk` | Runs five fresh SDK suites and compares all fingerprints |
 | `node src/verify.ts artifacts/<id>` | Checks the exported evidence using only Node |
+| `node tools/verify-review.ts --review <folder>` | Checks an extracted live Actions artifact, including the hashes of both videos |
+| `node tools/verify-review.ts --manifest <file.json>` | Checks a live manifest against the store, scenario, observations, lineage and cleanup rules |
 | `npm run deliver:sdk` | Reproduces the simulation and renders two labelled 64-second videos |
 | `npm run deliver:lab` | Creates temporary resources in an explicitly configured personal Virtax cluster, verifies cleanup and renders both videos |
+
+The review checks need only Node.js. They expect a live run unless the last argument is explicitly `sdk-test`. A manifest alone cannot verify the video files or replace the original traces.
 
 The video commands also require FFmpeg with libx264 and ffprobe. Pass a verified run ID as in `npm run deliver:lab -- <id>` to render again without accessing any cluster. The render command rejects a run from a different backend.
 
