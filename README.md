@@ -6,9 +6,13 @@ A customer uses a €20 coupon on a €120 cart. A retry applies it again and ta
 
 [Guide français](docs/FR.md) · [Real lab instructions](docs/LAB.md) · [Experiment and limits](docs/HACKATHON.md) · [Virtax](https://github.com/boxd-sh/virtax)
 
-**Validation status · 1 January 2027.** The TypeScript client, gRPC bridge, Chromium and HTTP assertions have run against the official `virtax/testing` backend. Five independent suites produced the same observations across 25 simulated branches. The live adapter is included. KVM capture, restore, guest networking and cleanup on a real cluster remain unverified.
+**Passed on Virtax 0.1.24 with KVM · 1 January 2027.** Two live captures, five independent restores and five matching API and browser totals. Restoring the transaction immediately before the retry reproduced the €80 bug. Enabling the guard at that same point kept the total at €100. After cleanup the cluster listed zero machines, disks or points with this run's label.
 
-![SDK simulation showing two points, five distinct disk and machine copies, and the same visit in A, D and E](docs/sdk-example.png)
+[Watch the 64-second demo](docs/live/QA-Replay-virtax-en.mp4) · [Vidéo française](docs/live/QA-Replay-virtax-fr.mp4) · [Offline report](docs/live/report.html) · [Live manifest](docs/live/manifest.json) · [Run record](docs/HACKATHON.md#live-run)
+
+Download the MP4 or HTML file to open it outside GitHub. From a checkout with Node.js 24.12 or later, run `node tools/verify-review.ts --review docs/live` to check the saved evidence offline. No package installation, credentials or VM access are needed for this check.
+
+![Live Virtax run showing two points, five distinct disks and machines, and the same visit in A, D and E](docs/live-example.png)
 
 ## Run the experiment
 

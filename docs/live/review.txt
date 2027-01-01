@@ -1,0 +1,13 @@
+VIRTAX LAB RUN · Review before sharing
+QA Replay · 5e43a05757a · 2027-01-01T22:10:16.267Z
+SDK backend build 725b80e7220e75ca · 2 points · 5 independent restores.
+A from P0   API EUR 80   UI EUR 80   visit d9bcc39
+B from P0   API EUR 80   UI EUR 80   visit 678496a
+C from P0   API EUR 100   UI EUR 100   visit eeeb907
+D from P1   API EUR 80   UI EUR 80   visit d9bcc39
+E from P1   API EUR 100   UI EUR 100   visit d9bcc39
+Run-labelled resources after cleanup · {"machines":0,"disks":0,"points":0}
+
+What you built
+QA Replay isolates a duplicate coupon redemption. A TypeScript runner captures a Node store before checkout and again after the first discount. Playwright and HTTP tests compare five runs from independent copies of the frozen disks. Two runs resume at the retry and recover the original visit and receipt from memory.
+In this Virtax run, both paths reproduce the EUR 80 error and both guarded paths keep the expected EUR 100 total.

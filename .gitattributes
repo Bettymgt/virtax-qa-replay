@@ -3,3 +3,6 @@
 *.ts text eol=lf
 *.cjs text eol=lf
 *.js text eol=lf
+docs/live/* -text
+# Keep the exported offline report verbatim, including base64 image data.
+docs/live/report.html -diff
