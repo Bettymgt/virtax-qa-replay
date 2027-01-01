@@ -41,7 +41,9 @@ ip -j -4 addr show | python3 -I -B -c 'import json,sys
 assert sys.argv[1] in [a["local"] for n in json.load(sys.stdin) for a in n["addr_info"]]' "$control"
 # Refuse to alter an existing SSH setup. The temporary server for the installer
 # accepts only this ephemeral key and listens only on 127.0.0.1. Virtax
-# installer/src/control_api.rs uses ssh -L to check the leader on this host.
+# installer/src/control_api.rs uses ssh -L to check the leader. Unlike the
+# SDK, it uses the control node's private address. installer/src/one_host.rs
+# chooses the first non-overlapping /29 from RANGES and assigns index 3.
 ssh-keygen -q -t ed25519 -N '' -f "$work/client"
 ssh-keygen -q -t ed25519 -N '' -f "$work/server"
 printf '[127.0.0.1]:22991 %s\n' "$(cat server.pub)" >known_hosts
@@ -57,7 +59,7 @@ PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
 AllowTcpForwarding local
-PermitOpen ${control}:7400
+PermitOpen 10.255.255.251:7400 172.31.255.251:7400 192.168.255.251:7400
 AllowStreamLocalForwarding no
 AllowAgentForwarding no
 X11Forwarding no
@@ -97,6 +99,8 @@ if ! ./virtax-install up cluster.toml >install.log 2>&1; then
 fi
 test -d /sys/module/virtax_host || { echo 'The Virtax kernel module did not load.'; exit 1; }
 echo 'Virtax kernel module loaded'
+dkms status | grep -i '^virtax' | cut -c1-105 || true
+df -h /var/lib
 test -s .virtax-state/api-key
 export QA_LAB=personal QA_SAME_HOST=1
 VIRTAX_API=$control
