@@ -1,32 +1,21 @@
-# Holiday Hackathon · dossier de préparation privé
+# Technical notes for the Virtax Holiday Hackathon
 
-[Événement et règlement](https://virtax.dev/hackathon/) · [Formulaire](https://virtax.dev/hackathon/submit/) · [Discord de l’organisateur](https://discord.gg/ka46ermEUB)
+**Question.** Can a checkout failure be reproduced from the last relevant server state while preserving the original transaction? An isolated store holds one cart entirely in memory. Its baseline endpoint accepts duplicate redemptions. A second code path checks whether the cart already used the coupon.
 
-Clôture annoncée le 2 janvier 2027 à 23 h 59 CET. Vérifier les conditions et changements sur le site au moment du dépôt. Équipe de 1 à 4 personnes, 18 ans minimum, un seul groupe par personne. Vérifier aussi les restrictions relatives aux salariés et prestataires, à leur foyer et au paiement du prix. La page demande le canal #virtax-hackathon pour chaque membre et une étoile GitHub pour la vérification humaine. Rien de cela n’a été effectué ici.
+## What we compare
 
-## Brouillon anglais pour le champ “What you built”
+The runner observes the initial total and redemption count, the first API total, the retry response, the final API total, the browser total and the final count. The fingerprint covers these seven values in a fixed order. The first request comes from Playwright's API client. A fresh Chromium context drives the retry and checks its response. IDs and timings are recorded separately.
 
-QA Replay investigates a double-discount bug by comparing an entire checkout replay with a single retry from a saved cart. Its Virtax adapter captures a running Node store twice, before and after the first redemption. Independent copies of the frozen boot disks let Playwright compare faulty and guarded behavior through private tunnels. A receipt generated in the store’s memory links the resumed requests to the original transaction. The offline report combines API observations, browser screenshots and replay fingerprints.
+D and E start at the transaction boundary instead of the empty cart. Their initial state is checked against P1 before normalizing the initial total and count to compare the remaining observations with A and C. D and E must retain A's visit and receipt. The retry never sends the visit ID. The server sees it only during the original redemption. The guard changes the coupon rule at a controlled point in the experiment. No model generates a patch during testing.
 
-Ce texte décrit la conception. Le compléter avec une exécution réelle sur Virtax et des mesures vérifiées avant toute utilisation. Ne pas présenter les résultats locaux comme des résultats de microVM.
+## Validation to date
 
-## Plan de capture finale, 100 secondes
+On 1 January 2027 the five independent SDK simulations produced 25 different branch instances, five distinct first receipts and matching per-branch fingerprints across trials. All five runs observed €80, €80, €100, €80 and €100 for A through E. The simulated control plane reported no remaining run-labelled resources after cleanup. The browser, API client and TCP streams ran locally.
 
-| Temps | Écran et faits à montrer |
-|---|---|
-| 0–12 s | Panier initial à 120 €, coupon de 20 €, total incorrect à 80 € au deuxième envoi |
-| 12–32 s | Cluster de laboratoire réel, version, lancement en mode Virtax, P0 prêt puis P1 après la première remise |
-| 32–52 s | Copies de disques et identifiants distincts des machines, preuve du reçu partagé entre A, D et E |
-| 52–72 s | Rapport A/B/C et comparaison D/E avant-après. Montrer les montants réellement mesurés |
-| 72–90 s | Vérification du manifeste local et des traces. Présenter les limites de la comparaison |
-| 90–100 s | Vérifier le nettoyage des objets de ce run et montrer le nom du projet |
+The SDK simulator models disk, point and machine state. For each simulated machine a test hook starts a local HTTP server and copies the cart data at capture time. The SDK's test tunnel is connected to that server. These observations cannot establish KVM compatibility or estimate real snapshot performance. The [live procedure](LAB.md) uses the SDK against a separately provisioned cluster and never loads those hooks.
 
-Masquer tout secret, toute donnée personnelle et les coordonnées de l’infrastructure. Un montage de 64 secondes est déjà fourni pour la démo locale. Le générateur peut produire un nouveau montage à partir d’un véritable dossier de preuves. Une capture directe du cluster permet d’étayer le fonctionnement sur Virtax.
+## Limits
 
-## Conditions restantes
+The experiment restores server state only. It deliberately excludes browser history, external databases, queues and payment processors. Real applications with external side effects need isolation or independent snapshots of those services. Each timings table describes one run and includes orchestration and HTTP readiness. No speedup claim is made.
 
-- Le SDK a passé les essais sur virtax/testing. Contrôler les capacités du serveur personnel. Exécuter un cycle complet sur Virtax et vérifier le nettoyage.
-- Relire le code, la mention de Codex et les règles à jour. La confirmation d’usage de Codex vient du participant.
-- Vérifier l’inscription et les obligations Discord et GitHub avec le participant.
-- Après accord explicite du participant seulement, préparer un dépôt public contenant le README, les instructions et les nouveautés, puis un lien accessible vers une vidéo de trois minutes maximum. La démonstration hébergée est facultative.
-- Confier la soumission à un membre de l’équipe autorisé. Le dernier envoi avant l’échéance compte.
+[Official challenge and judging](https://virtax.dev/hackathon/) · [Virtax points](https://docs.virtax.dev/concepts/points) · [SDK](https://docs.virtax.dev/reference/typescript-sdk)

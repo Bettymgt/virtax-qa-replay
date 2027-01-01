@@ -114,3 +114,14 @@ button:hover{background:#324560}
 .compare h3{margin:0}.compare b{font-size:19px}.compare .after:is(b){color:var(--green)}.compare:first-of-type .after:is(b){color:#bb3845}
 .compare small{margin-top:10px}.checkpoint .finding{margin:20px 0 0;padding:16px;background:#eff4f9;border-radius:12px;max-width:none;color:#354963}
 @media(max-width:680px){.checkpoint{padding:16px}.pair{grid-template-columns:auto}.switch label{font-size:13px;padding:0 10px}.checkpoint h2{font-size:21px}}
+.lifecycle{width:100%;padding:26px;margin-top:18px;border:1px solid var(--line);border-radius:19px;background:white}
+.lifecycle .kicker{margin:0 0 8px;line-height:1.55}
+.lifecycle h2{margin:8px 0;font-size:26px;letter-spacing:-.7px}.lifecycle p{font-size:15px;max-width:76ch}
+.points{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:18px 0}
+.points>div{background:#edf3fa;border-radius:12px;padding:14px}.points b{color:#235a8d;margin-right:8px}.points small{margin-top:5px;display:block}
+.lifecycle table{width:100%;border-collapse:collapse;font-size:15px;margin-bottom:12px}
+.lifecycle :is(td,th){padding:12px 4px;border-bottom:1px solid var(--line);text-align:left}
+.lifecycle tr>:last-child{text-align:right}.lifecycle code{font-size:14px}
+.shared code,.inventory{color:#116551;background:#ddf7ee;font-weight:600}
+.inventory{margin-top:16px;border-radius:10px;padding:12px}
+@media(max-width:680px){.lifecycle{padding:14px}.lifecycle h2{font-size:22px}.points{grid-template-columns:auto}.lifecycle :is(td,th){padding:10px 0;font-size:12px}.lifecycle code{font-size:11px;padding:0}.lifecycle :is(td,th):nth-child(3){display:none}.inventory{font-size:14px}}

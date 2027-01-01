@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { strict as assert } from 'node:assert'
+import { randomUUID } from 'node:crypto'
 import type { Browser } from 'playwright'
 import { checkContinuations, fingerprint, type Branch, type Source, type Run, type Checkpoint } from './evidence.ts'
 
@@ -12,7 +13,7 @@ export async function launch(): Promise<Browser> {
   const executablePath = process.env.QA_CHROMIUM || (existsSync('/usr/bin/chromium') ? '/usr/bin/chromium' : undefined)
   // The browser never needs the control-plane credential or endpoint.
   const env = Object.fromEntries(Object.entries(process.env)
-    .filter(([name]) => !name.startsWith('VIRTAX_') && !name.startsWith('QA_')))
+    .filter(([name]) => /^(HOME|PATH|TEMP|TMP|TMPDIR|LANG|LC_ALL|TZ|SystemRoot|USERPROFILE|LOCALAPPDATA|XDG_RUNTIME_DIR|LD_LIBRARY_PATH)$/i.test(name)))
   return chromium.launch({ executablePath, env })
 }
 
@@ -30,9 +31,11 @@ export async function exercise<N extends Branch>(
       const req = context.request
       const options = { failOnStatusCode: true, timeout: 10000 }
       const initial = await (await req.get('/cart', options)).json()
+      const visit: string = resumed ? initial.visit : randomUUID()
       if (resumed) {
         assert.match(initial.receipt, /^[0-9a-f-]{36}$/)
-        assert.deepEqual(initial, { total: 10000, uses: 1, patched: false, receipt: initial.receipt }, 'P1 contaminated')
+        assert.match(initial.visit, /^[0-9a-f-]{36}$/)
+        assert.deepEqual(initial, { total: 10000, uses: 1, patched: false, receipt: initial.receipt, visit: initial.visit }, 'P1 contaminated')
       } else {
         assert.deepEqual(initial, { total: 12000, uses: 0, patched: false }, 'P0 contaminated')
       }
@@ -41,7 +44,10 @@ export async function exercise<N extends Branch>(
         assert.deepEqual(patched, { ...initial, patched: true })
       }
       // First submission over the API, followed by a user retry in the browser.
-      const first = resumed ? initial : await (await req.post('/coupon/HIVER20', options)).json()
+      const first = resumed ? initial : await (await req.post('/coupon/HIVER20', {
+        ...options, headers: { 'X-QA-Visit': visit }
+      })).json()
+      assert.equal(first.visit, visit)
       assert.match(first.receipt, /^[0-9a-f-]{36}$/)
       if (save) save(await capture())
       const page = await context.newPage()
@@ -61,13 +67,15 @@ export async function exercise<N extends Branch>(
       const api = await (await req.get('/cart', options)).json()
       assert.equal(first.receipt, retry.receipt)
       assert.equal(first.receipt, api.receipt)
+      assert.equal(retry.visit, visit)
+      assert.equal(api.visit, visit)
       await page.screenshot({ path: join(dir, name + '.png'), fullPage: true })
       const evidence = {
         initial: { total: initial.total, uses: initial.uses },
         first: first.total, retry: retry.total, api: api.total,
         ui: Number(displayed.split(' ')[0]) * 100, uses: api.uses
       }
-      return { name, instance, source: point.id, readyMs, receipt: first.receipt, evidence, fingerprint: fingerprint(evidence), ms: Math.round(performance.now() - start) }
+      return { name, instance, source: point.id, readyMs, visit, receipt: first.receipt, evidence, fingerprint: fingerprint(evidence), ms: Math.round(performance.now() - start) }
     } finally {
       try { await context.tracing.stop({ path: join(dir, name + '.zip') }) }
       finally { await context.close() }

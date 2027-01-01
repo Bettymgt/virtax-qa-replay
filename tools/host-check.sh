@@ -1,5 +1,7 @@
 #!/bin/sh
-# QA Replay • Linux / WSL 2 host survey. Read only. No sudo, network, install or VM.
+# QA Replay • Cloud host survey for Virtax 0.1.24. Read only. No sudo, network, install or VM.
+# Paste the entire block in a Linux shell. The subshell keeps the session open.
+(
 # Based on the v0.1.24 Debian/Ubuntu preflight. Unknown is never a pass.
 LC_ALL=C
 export LC_ALL
@@ -38,8 +40,25 @@ mem=$(awk '/^MemTotal:/ {print int($2/1024)}' /proc/meminfo)
 limit=$(cat /sys/fs/cgroup/memory.max 2>/dev/null)
 case "$limit" in ''|*[!0-9]*) ;; *) avail=$((limit/1048576)); if [ "$avail" -lt "$mem" ]; then mem=$avail; fi ;; esac
 if [ "$mem" -lt 2048 ]; then block "$mem MiB RAM"; elif [ "$mem" -lt 4096 ]; then review "$mem MiB RAM, little VM headroom"; else pass "$mem MiB RAM"; fi
-space=$(df -Pk / | awk 'END {print int($4/1048576)}')
-if [ "$space" -ge 64 ]; then pass "$space GiB free on /"; else review "$space GiB free on /, default pool 64 GiB"; fi
+# Hypothesis: the default pool and worker share a filesystem under /var/lib.
+where=/var/lib/virtax
+if [ ! -d "$where" ]; then where=/var/lib; fi
+if [ ! -d "$where" ]; then where=/; fi
+set -- $(df -Pk "$where" | awk 'END {print $2, $4}')
+case "$1/$2" in
+  /|/*|*/|*[!0-9/]*) review "worker disk space unavailable" ;;
+  *)
+    reserve=$((($1+49)/50))
+    if [ "$reserve" -lt 20971520 ]; then reserve=20971520; fi
+    printf 'INFO   %s GiB free at %s, worker reserve >= %s GiB\n' "$(($2/1048576))" "$where" "$((reserve/1048576))"
+    if [ "$2" -lt "$reserve" ]; then
+      block "below worker reserve (max of 20 GiB and 2% of filesystem)"
+    elif [ "$2" -lt "$((reserve+67108864))" ]; then
+      review "size the pool below 64 GiB and leave room for writes and OS"
+    else
+      pass "space for default 64 GiB pool plus reserve, check write margin"
+    fi ;;
+esac
 build=/lib/modules/$k/build
 cfg=
 for f in "$build/include/config/auto.conf" "/boot/config-$k"; do
@@ -61,6 +80,7 @@ if [ -n "$cfg" ]; then
     option=${pair%:*}
     if [ "$(value "$option")" != y ] && ! modinfo -k "$k" "${pair#*:}" >/dev/null 2>&1; then review "check driver ${pair#*:} (CONFIG_$option)"; fi
   done
+  if [ "$(value VHOST_VSOCK)" != y ] && ! modinfo -k "$k" vhost_vsock >/dev/null 2>&1; then review "check vhost_vsock for this kernel"; fi
   if [ "$(value CC_IS_CLANG)" = y ]; then block "Virtax 0.1.24 rejects Clang-built kernels"; fi
   gccver=$(value GCC_VERSION)
   if [ -n "$gccver" ]; then
@@ -74,7 +94,17 @@ if [ "$(cat /proc/sys/kernel/modules_disabled 2>/dev/null)" = 1 ]; then block "m
 dkmsver=$(dpkg-query -W -f='${Version}' dkms 2>/dev/null || rpm -q --qf '%{VERSION}' dkms 2>/dev/null)
 if [ -n "$dkmsver" ] && at_least "$dkmsver" 3.0.11; then pass "DKMS $dkmsver"; else review "check DKMS >= 3.0.11"; fi
 if [ -d /sys/module/virtax_host ]; then pass "virtax_host visible"; else review "virtax_host not loaded (expected before provisioning)"; fi
+printf '\n'
+if [ "$failures" -gt 0 ]; then
+  printf 'NO GO pour cet hôte en l’état. Lire les lignes BLOCK.\n'
+elif [ "$unknown" -gt 0 ]; then
+  printf 'À VÉRIFIER avant installation. Lire les lignes CHECK.\n'
+else
+  printf 'CANDIDAT à un essai. Compatibilité réelle à démontrer.\n'
+fi
 printf 'RESULT %s blocker(s), %s item(s) to review. No installation or VM creation.\n' "$failures" "$unknown"
 printf 'Manual checks remain: SSH/sudo, Ethernet, routing, ports, module loading and a real VM.\n'
 if [ "$failures" -gt 0 ]; then exit 2; fi
 if [ "$unknown" -gt 0 ]; then exit 1; fi
+exit 0
+)

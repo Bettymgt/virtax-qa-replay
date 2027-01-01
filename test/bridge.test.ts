@@ -30,8 +30,10 @@ test('five-branch run through the private TCP bridge releases all handles', {tim
   let closed = false
   let streams = 0
   const sdk = {
+    cluster: { version: async () => ({ build: 'double', rules: 1 }) },
     close: async () => { closed=true },
     disk: {
+      list: async () => [...disks],
       fromImage: async () => disk(),
       copy: async (frozen: string) => { assert.ok(saved.has(frozen));return disk() },
       remove: async ({id}: Item) => assert.ok(disks.delete(id))
@@ -41,8 +43,9 @@ test('five-branch run through the private TCP bridge releases all handles', {tim
       point: async (point: Item,{disk}: {disk:Item}) => ({point:point.id,disk:disk.id})
     },
     waitForReady: async (p: Item) => ({...p,ready:true}),
-    point: { remove: async ({id}: Item) => assert.ok(saved.delete(id)) },
+    point: { list: async () => [...saved.keys()], remove: async ({id}: Item) => assert.ok(saved.delete(id)) },
     machine: {
+      list: async () => [...machines.keys()],
       create: async ({from,devices}: {from:{disk:string,point?:string},devices?:unknown}) => {
         assert.ok(disks.has(from.disk))
         assert.equal(devices,undefined)
@@ -56,7 +59,7 @@ test('five-branch run through the private TCP bridge releases all handles', {tim
       capture: async (m: Item) => {
         const id = 'pnt_' + (++uid)
         saved.set(id,JSON.stringify(machines.get(m.id)!.state))
-        return {id,disks:{boot:id}}
+        return {id,of:m.id,disks:{boot:id}}
       },
       get: async (m: Item) => m, until: async (m: Item) => m, stop: async (m: Item) => ({ arrived: m }),
       remove: async (m: Item) => {

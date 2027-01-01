@@ -23,6 +23,23 @@ const icons = {
 }
 const icon = (id: keyof typeof icons) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${icons[id]}</svg>`
 
+function lifecycle(r: Report) {
+  const a = r.audit
+  if (!a?.remaining || !r.checkpoint) return ''
+  const rows = [...r.runs, ...r.checkpoint.runs]
+  const tag = (id: string) => '<code>' + escape(id.slice(-7)) + '</code>'
+  return `<section class="lifecycle">
+    <div class="kicker">${r.mode === 'sdk-test' ? 'VIRTAX/TESTING · SIMULATION' : 'VIRTAX · ' + escape(a.build)}</div>
+    <h2>Du point de reprise au panier</h2>
+    <p>Chaque ligne représente une machine et une copie de disque distinctes. La visite est attribuée par le test lors du premier envoi. D et E retrouvent la visite de A en mémoire.</p>
+    <div class="points">${a.captures.map((p,i) => `<div><b>P${i}</b> ${i ? 'Après la remise' : 'Avant la remise'}<small>Capture en ${p.ms} ms · ${tag(p.id)}</small></div>`).join('')}</div>
+    <table><thead><tr><th>Depuis</th><th>Machine</th><th>Disque</th><th>Visite</th><th>Prête en</th></tr></thead>
+    <tbody>${a.restores.map((v,i) => `<tr><th>P${v.parent === r.point ? 0 : 1} → ${v.branch}</th><td>${tag(v.machine)}</td><td>${tag(v.disk)}</td><td class="${rows[i].visit === rows[0].visit ? 'shared':''}">${tag(rows[i].visit)}</td><td>${v.ms} ms</td></tr>`).join('')}</tbody></table>
+    <p>Durée mesurée de la demande de copie à la première réponse HTTP. Les identifiants sont abrégés.</p>
+    <div class="inventory">Après nettoyage · ${a.remaining.machines} machine · ${a.remaining.disks} disque · ${a.remaining.points} point</div>
+  </section>`
+}
+
 function card(run: Run) {
   const e = run.evidence
   const ok = e.api === expected && e.retry === expected && e.ui === expected && e.uses === 1 && e.first === expected
@@ -98,6 +115,7 @@ export async function render(r: Report, dir: string) {
   ${(await Promise.all(r.runs.map(run=>detail(run,dir)))).join('')}
   </fieldset>
   ${await checkpointPanel(r,dir)}
+  ${lifecycle(r)}
   ${simulated && r.rpc ? `<details open><summary>Appels du SDK Virtax · simulation locale</summary><p>Le client a créé ${r.rpc['Machine.Create']} machines simulées, capturé ${r.rpc['Machine.Capture']} points et copié ${r.rpc['Disk.Copy']} disques. Les requêtes HTTP ont emprunté ${r.rpc['Inside.Tunnel']} flux de tunnel. Le simulateur confirme le nettoyage des machines, points et disques.</p></details>` : ''}
   <details><summary>Données de l’exécution</summary><p>Montants en centimes. L’empreinte compare l’état de départ, les deux envois, les totaux de l’API et de l’écran, puis le nombre de remises. Les durées et identifiants sont exclus.</p>
   <pre>${escape(JSON.stringify(r,null,2))}</pre></details>

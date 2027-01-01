@@ -1,36 +1,51 @@
-# Validating a personal Virtax lab
+# Running QA Replay on Virtax
 
-The following operations are distinct. A host survey never provisions anything. A live run creates temporary machines, points and disks on an already operating personal lab. Do not use a production or employer-managed environment.
+Use a dedicated, disposable personal lab. Never run this against a workplace or production cluster. Calling a real cluster creates and deletes temporary resources and can consume provider credits.
 
-## 1. Read-only host survey
+## 1. Check the host
 
-Run `sh tools/host-check.sh` inside the intended Linux host. The script prints targeted capability checks without a hostname, IP addresses or account names. It does not call sudo, install packages, create a VM or modify settings. Exit 2 means a blocker was detected, 1 means manual checks remain, 0 means no local warning. An exit code of 0 cannot guarantee that the host module builds or loads.
+On the target Linux host, run `sh tools/host-check.sh`. This read-only script uses no network, sudo or package installation. Exit 2 indicates a detected blocker, 1 indicates items for review and 0 indicates that the local checks passed. The survey cannot prove that a kernel module will build or that a VM will boot.
 
-The [installer](https://github.com/boxd-sh/virtax/blob/v0.1.24/installer/node/install-node.sh#L1047-L1254) needs more than /dev/kvm. In particular CONFIG_MAPPING_DIRTY_HELPERS must be built in. Check that the Linux kernel is at least 6.17, with matching headers or build tree, GCC major version and DKMS support. Verify KVM access, systemd, SSH with passwordless sudo, Ethernet, routing, firewall rules and disk space on the physical backing drive. The single-node pool defaults to 64 GiB. Forks can consume additional memory.
+Review the [one-server instructions](https://docs.virtax.dev/setup/install/one-server), the [pinned installer](https://github.com/boxd-sh/virtax/blob/v0.1.24/installer/node/install-node.sh) and the [disk reserve](https://github.com/boxd-sh/virtax/issues/2485#issuecomment-8125572977). Check KVM, Linux 6.17 or newer, systemd, matching kernel headers, GCC and DKMS. Check `CONFIG_MAPPING_DIRTY_HELPERS`, the worker's network modules, noninteractive SSH and passwordless sudo. Allow space for the pool, a worker reserve of 20 GiB or 2% of the filesystem if larger, and additional writes. A cloud VM running on KVM may lack nested KVM.
 
-No automatic installer is provided. The [one-server documentation](https://docs.virtax.dev/setup/install/one-server) warns that the installer has no uninstall command. Reserve a disposable personal machine.
+The installer changes services, networking and kernel modules. The official guide says there is no uninstall command. Use a host that can be discarded. The normal project commands never provision the host.
 
-## 2. Protocol check
+## 2. Use an existing single-node lab
 
-For a separate environment where the official `virtax@0.1.24` npm package is already available, run `node tools/sdk-contract.ts`. This uses the SDK's own `virtax/testing` fake control plane on loopback. It exercises capture, readiness, disk copy, resume and cleanup. It does not boot a guest. This check passed in the development cloud. The full command `npm run demo:sdk` also uses the official simulator with a custom loopback guest tunnel. It runs both real Playwright and real HTTP calls without a virtual machine.
+This project targets Virtax and the TypeScript SDK at 0.1.24. Check the actual server version. Install project dependencies only where authorized, as described in the [README](../README.md). Provide a trusted API endpoint, a dedicated credential and `QA_LAB=personal`. The two options below are alternatives.
 
-## 3. Real run, only after the personal lab is approved and provisioned
+**On the lab host itself** the standard single-node API uses port 7400. Use the actual IPv4 address assigned to the cluster on this computer and the installer state directory. Keep the service private with the provider's network controls. A guest needs no inbound ports. Only enable same-host mode when the whole cluster and its leader are trusted and on the same personal server.
 
-Use the TypeScript SDK 0.1.24 with a compatible cluster. In the runner's environment provide all four settings.
+```sh
+# Replace these two paths/values before running on an authorized single node.
+export VIRTAX_API='REPLACE_WITH_ASSIGNED_IPV4'
+export QA_LAB=personal QA_SAME_HOST=1
+VIRTAX_API_KEY="$(cat /path/to/.virtax-state/api-key)" node tools/deliver.ts --virtax
+```
 
-| Name | Meaning |
-|---|---|
-| QA_LAB | Must be exactly `personal` |
-| VIRTAX_API | Trusted HTTPS control endpoint reachable from the runner |
-| VIRTAX_API_KEY | Dedicated lab credential, supplied privately only to the runner |
-| QA_IMAGE | Official Node image pinned by digest |
+**From a separate test machine** use the cluster's trusted HTTPS DNS name on 443, with no port or path. The default single-node plaintext interface is unsuitable across the Internet. Leave `QA_SAME_HOST` unset. Supply the credential through a protected local file or a secrets manager.
 
-A candidate multi-platform image is `docker.io/library/node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`, listed for [node:24-bookworm-slim](https://github.com/docker-library/repo-info/blob/master/repos/node/remote/24-bookworm-slim.md) on 28 December 2026. The guest expects /usr/local/bin/node. Registry resolution and boot on Virtax remain untested. The image is fetched by the lab. Confirm capacity and network costs before any real run.
+```sh
+export QA_LAB=personal VIRTAX_API='https://your-lab.example'
+VIRTAX_API_KEY="$(cat /path/to/dedicated-key)" node tools/deliver.ts --virtax
+```
 
-The lab command is `node src/run.ts --virtax`. It never falls back to local simulation. The plain HTTP endpoint of a minimal one-server setup will not satisfy this project's HTTPS check. Do not disable TLS validation. A private endpoint with a trusted certificate is required for this implementation.
+The delivery command defaults to the pinned [multi-platform Node 24 image](https://github.com/docker-library/repo-info/blob/master/repos/node/remote/24-bookworm-slim.md) in `src/audit.ts`. Using `node src/run.ts --virtax` without rendering also requires `QA_IMAGE=docker.io/library/node@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202`. Confirm that the lab can fetch it and boot `/usr/local/bin/node`. Keep keys out of logs, traces and videos.
 
-Verify the live evidence using `node src/verify.ts artifacts/RUN`. Check for mode `virtax`, two distinct point IDs, five distinct machine IDs, matching receipt in A/D/E and observed totals of 80, 80, 100, 80, 100 euros. Preserve a redacted recording of the cluster view and the process output, including the actual run label. Never record the operator key.
+## 3. Optional disposable GitHub CI experiment
 
-Inspect the cluster for leftover objects with label `replay=RUN`. An interrupted request may have created an object before its response was lost. Reconcile ownership before removing anything. No broad delete operation is included. A failed cleanup makes the runner exit with an error even if the price assertions passed.
+`python3 tools/ipad-workflow.py > virtax-ipad.yml` generates a self-contained workflow with the project sources in readable shell here-documents. It reads a fixed file list. The generated workflow is inactive until its owner adds it to the default branch of a private personal QA Replay repository as `.github/workflows/virtax-ipad.yml` and runs it manually. The source is frozen when generated. Regenerate it after changes.
 
-References · [SDK](https://docs.virtax.dev/reference/typescript-sdk) · [Points](https://docs.virtax.dev/concepts/points) · [Host module](https://docs.virtax.dev/internals/host-module)
+- The unchecked **live** option runs diagnostics only. A new job can receive a different host.
+- A checked **live** option explicitly requests a system installation on GitHub's temporary Ubuntu 26.04 runner. Review `tools/github-lab.sh` first. The recipe checks KVM and requires 40 GiB free before setup for this particular lab. This exceeds GitHub's [documented standard storage](https://docs.github.com/en/actions/reference/runners/github-hosted-runners). Access and adequate disk space are uncertain.
+- It uses pinned GitHub actions, project dependencies from the lockfile, a loopback SSH daemon with job-specific keys and the SHA-256 checked [0.1.24 installer](https://storage.googleapis.com/virtax-releases/releases/0.1.24/SHA256SUMS). It installs FFmpeg, renders the [single-node example](https://github.com/boxd-sh/virtax/blob/v0.1.24/installer/single-node.example.toml) with a 12 GiB test pool and calls the installer only in the live job. Workloads receive no public port. The job expires in 25 minutes.
+- The successful live job uploads only the review files to the private run for one day. It excludes traces, SSH keys, installer state and install logs. No persistent server is provided. This experiment is solely for CI testing of this project. Check the [Actions quota](https://docs.github.com/en/billing/concepts/product-billing/github-actions) before any dispatch.
+- The generator, reconstructed sources, shell syntax, host checks, guard and configuration substitutions were checked locally. Neither the GitHub-hosted job nor a live deployment has been validated.
+
+## 4. Confirm the result
+
+Run `node src/verify.ts artifacts/<id>`. Look for mode `virtax`, the cluster build, distinct points, five distinct restore disks, the same receipt and visit in A/D/E and observed totals of €80, €80, €100, €80 and €100. Confirm the cleanup inventory and review the public-facing video. The report's `ms` measurements include client overhead.
+
+If a run is interrupted, inspect the run's `replay=<id>` label in the cluster and reconcile ownership before removing anything. An interrupted remote request can leave objects behind. The checks cover objects bearing that label and the known owned resources. They do not prove the absence of all possible orphaned data.
+
+[SDK reference](https://docs.virtax.dev/reference/typescript-sdk) · [Fork a running VM](https://docs.virtax.dev/build/fork) · [Host module](https://docs.virtax.dev/internals/host-module)

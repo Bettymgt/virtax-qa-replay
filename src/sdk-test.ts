@@ -8,6 +8,7 @@ import { captureLab, type GuestHooks } from './virtax.ts'
 import { loopback } from './local.ts'
 import type { Point } from './evidence.ts'
 import cart from './cart.cjs'
+import { nodeImage } from './audit.ts'
 
 type Guest = { port: number; state: ReturnType<typeof cart.fresh>; server: ReturnType<typeof cart.storefront> }
 type Message = { start?: {machine:string;port:{port:number}}; chunk?: {bytes: Buffer; ended?:boolean} }
@@ -59,7 +60,7 @@ export async function sdkTestPoint(run: string): Promise<Point> {
   }
   try {
     const client = await connect({endpoint:'qa-replay.invalid',apiKey:'local-test-only'})
-    const source = await captureLab(client,'docker.io/library/node:24-bookworm-slim',run,hooks)
+    const source = await captureLab(client,nodeImage,run,hooks)
     const rpc: Record<string,number> = {}
     return {
       ...source, mode:'sdk-test', rpc,

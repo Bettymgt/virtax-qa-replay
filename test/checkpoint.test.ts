@@ -60,7 +60,7 @@ test('cross-check two lineages, five Playwright traces, offline touch controls a
     }
   }
   await t.test('reject receipt, instance, lineage, and result drift',()=>{
-    for (const key of ['receipt','source','instance'] as const) {
+    for (const key of ['receipt','visit','source','instance'] as const) {
       const bad = structuredClone(checkpoint)
       bad.runs[0][key] = key==='instance'?runs[0].instance:'wrong'
       assert.throws(()=>checkContinuations(runs,bad))

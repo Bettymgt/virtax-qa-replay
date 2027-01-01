@@ -28,7 +28,13 @@ function storefront(state) {
       case 'POST /coupon/HIVER20':
         if (!state.total) { res.statusCode = 409; break }
         // Generated once inside the running guest. No disk or external store.
-        if (state.uses === 0) state.receipt = require('node:crypto').randomUUID()
+        if (state.uses === 0) {
+          // A guest RNG can be cloned too. The caller also stamps the *first*
+          // request from outside the guest, after P0, and never resends it.
+          const visit = req.headers['x-qa-visit']
+          if (typeof visit === 'string' && /^[a-f0-9-]{36}$/.test(visit)) state.visit = visit
+          state.receipt = require('node:crypto').randomUUID({disableEntropyCache:true})
+        }
         redeem(state)
         break
       default:

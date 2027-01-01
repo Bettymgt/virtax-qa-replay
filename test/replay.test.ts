@@ -3,6 +3,18 @@ import assert from 'node:assert/strict'
 import { localPoint } from '../src/local.ts'
 import { classify, fingerprint, type Evidence } from '../src/evidence.ts'
 import { labOptions } from '../src/virtax.ts'
+import { nodeImage } from '../src/audit.ts'
+
+test('plaintext is limited to an explicitly enabled, assigned IPv4 address', () => {
+  const lab = { QA_LAB:'personal', VIRTAX_API_KEY:'test', QA_IMAGE:nodeImage }
+  const here = { ...lab, VIRTAX_API:'127.0.0.1' }
+  assert.throws(() => labOptions(here))
+  assert.equal(labOptions({...here,QA_SAME_HOST:'1'}).endpoint,here.VIRTAX_API)
+  assert.equal(labOptions({...lab,VIRTAX_API:'https://lab.invalid'}).endpoint,'https://lab.invalid')
+  for (const VIRTAX_API of ['192.0.2.55','http://example.org','https://user@unsafe.invalid','https://lab.invalid/x','127.0.0.1:7400','localhost']) {
+    assert.throws(() => labOptions({...lab,VIRTAX_API,QA_SAME_HOST:'1'}))
+  }
+})
 
 test('a fork cannot change P0 or another fork, even after an exception', async () => {
   const point = await localPoint()

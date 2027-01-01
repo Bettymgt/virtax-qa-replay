@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Optional recipe solely for the owner's disposable GitHub-hosted CI job.
+# Never run on a workstation or a persistent server.
+set -euo pipefail
+if [[ ${GITHUB_ACTIONS:-} != true || ${QA_RUNNER:-} != github-hosted ||
+      ${GITHUB_EVENT_NAME:-} != workflow_dispatch || ${QA_INSTALL_ON_DISPOSABLE_RUNNER:-} != YES ||
+      -z ${GITHUB_ACTOR:-} || ${GITHUB_ACTOR:-} != "${GITHUB_REPOSITORY_OWNER:-}" ]]; then
+  echo 'Refusing installation outside the manual personal runner job.' >&2
+  exit 2
+fi
+[[ "$(uname -m)" == x86_64 && -c /dev/kvm && ! -e /var/lib/virtax ]]
+[[ "$(cat /proc/1/comm)" == systemd && "$(id -u)" != 0 ]]
+sudo -n true
+# Verify KVM's API without making a VM or changing device permissions.
+sudo -n /usr/bin/python3 -I -B -c 'import fcntl, os, sys
+fd = os.open("/dev/kvm",os.O_RDWR)
+sys.exit(0 if fcntl.ioctl(fd,0xAE00) == 12 else 1)'
+free_gib=$(df -Pk /var/lib | awk 'END {print int($4/1048576)}')
+if ((free_gib < 40)); then
+  echo "This CI recipe needs 40 GiB free before setup. Found $free_gib GiB." >&2
+  exit 2
+fi
+# The 12 GiB test pool shares a filesystem with a 20 GiB worker reserve.
+# Leave extra room for the toolchain and transient writes.
+root=$PWD
+work=$(mktemp -d "$HOME/qa-replay.XXXXXXXX")
+chmod 700 "$work"
+cd "$work"
+command -v google-chrome >/dev/null
+sudo -n apt-get update -qq
+test -x /usr/sbin/sshd
+sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg
+umask 077
+# Refuse to alter an existing SSH setup. The temporary server for the installer
+# accepts only this ephemeral key and listens only on 127.0.0.1.
+ssh-keygen -q -t ed25519 -N '' -f "$work/client"
+ssh-keygen -q -t ed25519 -N '' -f "$work/server"
+printf '[127.0.0.1]:22991 %s\n' "$(cat server.pub)" >known_hosts
+cat >sshd.conf <<EOF
+ListenAddress 127.0.0.1
+Port 22991
+HostKey $work/server
+PidFile $work/sshd.pid
+AuthorizedKeysFile $work/client.pub
+AllowUsers $(id -un)
+PermitRootLogin no
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AuthenticationMethods publickey
+AllowTcpForwarding no
+X11Forwarding no
+UsePAM yes
+EOF
+cat >client.conf <<EOF
+Host qa-runner
+  HostName 127.0.0.1
+  Port 22991
+  User $(id -un)
+  IdentityFile $work/client
+  IdentitiesOnly yes
+  StrictHostKeyChecking yes
+  UserKnownHostsFile $work/known_hosts
+EOF
+sudo -n mkdir -p /run/sshd
+sudo -n /usr/sbin/sshd -t -f "$work/sshd.conf"
+sudo -n /usr/sbin/sshd -f "$work/sshd.conf"
+mkdir bin
+printf '#!/bin/sh\nexec /usr/bin/ssh -F "%s/client.conf" "$@"\n' "$work" >bin/ssh
+chmod 700 bin/ssh
+export PATH="$work/bin:$PATH"
+ssh -o BatchMode=yes qa-runner sudo -n true
+curl --proto '=https' -fsS --retry 2 -o virtax-install https://storage.googleapis.com/virtax-releases/releases/0.1.24/virtax-install-linux-x86_64
+echo 'e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install' | sha256sum --check
+chmod 700 virtax-install
+./virtax-install init --example single-node
+ip -j -4 route get 1.1.1.1 >route.json
+python3 -I -B "$root/tools/lab-config.py" cluster.toml route.json >endpoint
+./virtax-install up cluster.toml --dry-run >dry-run.log 2>&1 || { echo 'Virtax dry run refused.'; exit 1; }
+./virtax-install up cluster.toml >install.log 2>&1 || { echo 'Virtax setup failed. Private install logs excluded.'; exit 1; }
+test -s .virtax-state/api-key
+export QA_LAB=personal QA_SAME_HOST=1
+VIRTAX_API=$(cat endpoint)
+VIRTAX_API_KEY=$(cat .virtax-state/api-key)
+test -n "$VIRTAX_API_KEY"
+echo "::add-mask::$VIRTAX_API_KEY"
+export VIRTAX_API VIRTAX_API_KEY
+cd "$root"
+export QA_CHROMIUM
+QA_CHROMIUM=$(command -v google-chrome)
+# Invoke Node directly. No npm package scripts run while the API key is set.
+node tools/deliver.ts --virtax

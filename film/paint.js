@@ -116,14 +116,15 @@ window.draw = t => {
     const applied=time>=5.6
     text(applied?tr('Même clic, deux résultats','Same click, two outcomes'):tr('Reprendre juste avant le second envoi','Resume just before the retry'),58,166,43)
     text(tr('P1 hérite du panier à 100 € et du reçu de A.','P1 inherits the €100 cart and the original receipt from A.'),59,210,24,pale,400,810)
-    pill('P1   /   '+a.receipt.slice(0,8),968,177,247)
+    pill(tr('Visite ','Visit ')+a.visit.slice(-7),968,177,247)
     for (const [i,r] of [d,e].entries()) {
       const x=58+i*596
       rect(x,248,564,342,20,'#20364c')
       image(r.name+(applied?'':'-before'),x+16,265,380,12)
       text(i?tr('E · Corrigé','E · Fixed'):tr('D · Défaut','D · Bug'),x+418,364,21,pale,600,134)
       text(applied?euro(r.evidence.ui):'100 €',x+418,430,39,applied?(i?mint:coral):white,700,128)
-      text(r.receipt.slice(0,8),x+418,492,17,pale,400,132,'left',true)
+      text(tr('Reçu ','Receipt ')+r.receipt.slice(0,8),x+418,479,15,pale,400,132,'left',true)
+      text(tr('Visite ','Visit ')+r.visit.slice(-7),x+418,506,15,mint,400,132,'left',true)
       touch(x+16+380*.777,265+380*.424,time-5.22)
     }
   } else if (idx===4) {
@@ -144,6 +145,12 @@ window.draw = t => {
       blocks[1][1] = tr(m['Disk.Copy']+' copies du disque de démarrage.',m['Disk.Copy']+' copies of the frozen boot disks.')
       blocks[2][1] = tr(m['Inside.Tunnel']+' flux privés entre le test et la boutique.',m['Inside.Tunnel']+' private streams between the test and the store.')
     }
+    if(run.mode==='virtax'){
+      const [p0,p1]=run.audit.captures
+      blocks[0][1] = 'P0   '+p0.ms+' ms     /     P1   '+p1.ms+' ms'
+      blocks[1][1] = tr('5 disques, 5 machines. Les copies D et E héritent de A.','5 disks, 5 machines. D and E inherit A’s visit.')
+      blocks[2][1] = tr('Prêtes après copie et réponse HTTP','Disk copy to HTTP response')+'   ·   '+run.audit.restores.map(r=>r.ms).join(' / ')+' ms'
+    }
     blocks.forEach(([fn,label],i)=>{
       const y=219+i*98
       ctx.save();ctx.globalAlpha*=ease((time-i*.85)*2)
@@ -152,7 +159,7 @@ window.draw = t => {
       text(label,504,y+48,24,white,400,690)
       ctx.restore()
     })
-    text(run.mode==='local'?tr('Adaptateur TypeScript préparé. Validation sur KVM encore nécessaire.','TypeScript adapter ready for testing. A real KVM run is still required.'):run.mode==='sdk-test'?tr('Après nettoyage, le simulateur ne conserve aucune machine, aucun point, aucun disque.','After cleanup, the simulator has zero machines, points or disks left.'):tr('Exécution sur le cluster Virtax.','Executed on the Virtax cluster.'),60,575,25,pale,400)
+    text(run.mode==='local'?tr('Validation sur KVM encore nécessaire.','A real KVM run is still required.'):run.mode==='sdk-test'?tr('Après nettoyage, le simulateur ne conserve aucune machine, aucun point, aucun disque.','After cleanup, the simulator has zero machines, points or disks left.'):'Virtax '+run.audit.build+'   ·   '+tr('Après nettoyage, aucun objet de ce test.','No run-labelled machines, points or disks left.'),60,575,25,pale,400)
   } else {
     text('QA Replay',60,245,80)
     lines(tr(['2 points de reprise.','5 exécutions isolées.'],['2 checkpoints.','5 isolated runs.']),60,351,54,590,mint)

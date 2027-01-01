@@ -35,7 +35,7 @@ try {
   const verdict = classify(runs[0].evidence, runs[1].evidence, runs[2].evidence)
   const hashFile = async (path: string) => sha(await readFile(new URL(path, import.meta.url)))
   const report: Report = {
-    id, date, mode: point.mode, point: point.id, image: point.image, rpc:point.rpc, browser: browser.version(),
+    id, date, mode: point.mode, point: point.id, image: point.image, rpc:point.rpc, audit:point.audit, browser: browser.version(),
     node: process.version, playwright: playwrightVersion, fixture: await hashFile('cart.cjs'),
     scenario: await hashFile('scenario.ts'), runs, checkpoint, verdict
   }

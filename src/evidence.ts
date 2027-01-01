@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import type { Audit } from './audit.ts'
 
 export type Evidence = {
   initial: { total: number; uses: number }
@@ -27,17 +28,19 @@ export type Source = {
 }
 export type Point = Source & {
   mode: 'local' | 'virtax' | 'sdk-test'
+  audit?: Audit
   rpc?: Record<string,number>
   image?: string
   close(): Promise<void>
 }
 export type Run<N extends Branch = Fork> = {
   name: N; instance: string; evidence: Evidence; fingerprint: string; ms: number
-  receipt: string; source: string; readyMs: number
+  receipt: string; visit: string; source: string; readyMs: number
 }
 export type Checkpoint = { id: string; runs: [Run<'D'>,Run<'E'>] }
 export type Report = {
   id: string; date: string; mode: Point['mode']; point: string; image?: string
+  audit?: Audit
   rpc?: Record<string,number>
   browser: string; node: string; playwright: string; fixture: string; scenario: string
   runs: Run[]; verdict: ReturnType<typeof classify>; checkpoint?: Checkpoint
@@ -52,9 +55,11 @@ export function checkContinuations(runs: Run[], checkpoint: Checkpoint) {
   if (all.map(r => r.name).join('') !== 'ABCDE') throw Error('Unexpected branch order')
   if (new Set(all.map(r => r.instance)).size !== 5) throw Error('Instance reused')
   if (a.source === checkpoint.id || !runs.every(r => r.source === a.source)) throw Error('Incorrect P0 lineage')
-  if (all.some(r => !r.receipt || r.fingerprint !== fingerprint(r.evidence))) throw Error('Invalid observation')
+  const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/
+  if (all.some(r => !uuid.test(r.receipt) || !uuid.test(r.visit) || r.fingerprint !== fingerprint(r.evidence))) throw Error('Invalid observation')
+  if (new Set(runs.map(r => r.visit)).size !== 3) throw Error('Full runs must have independent visit IDs')
   for (const r of checkpoint.runs) {
-    if (r.source !== checkpoint.id || r.receipt !== a.receipt) throw Error('P1 receipt or parent mismatch')
+    if (r.source !== checkpoint.id || r.receipt !== a.receipt || r.visit !== a.visit) throw Error('P1 visit, receipt or parent mismatch')
     if (r.evidence.initial.uses !== 1 || r.evidence.initial.total !== expected || r.evidence.first !== expected)
       throw Error('P1 was not restored at the retry boundary')
   }

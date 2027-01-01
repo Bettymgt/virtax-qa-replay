@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { checkContinuations, classify, sha, type Report } from './evidence.ts'
+import { checkAudit } from './audit.ts'
 
 const names = ['manifest.json','events.jsonl','rapport.html',
   ...[...'ABCDE'].flatMap(n => [n+'.png',n+'-before.png',n+'.zip'])]
@@ -19,7 +20,8 @@ export async function verify(dir: string) {
   assert.ok(report.checkpoint)
   assert.ok(['local','sdk-test','virtax'].includes(report.mode))
   if(report.mode==='sdk-test') {
-    for(const [key,count] of Object.entries({'Machine.Create':6,'Machine.Remove':6,'Machine.Capture':2,'Point.Remove':2,'Disk.Copy':5,'Disk.Remove':6}))
+    for(const [key,count] of Object.entries({'Cluster.Version':1,'Machine.List':2,'Point.List':2,'Disk.List':2,
+      'Machine.Create':6,'Machine.Remove':6,'Machine.Capture':2,'Point.Remove':2,'Disk.Copy':5,'Disk.Remove':6}))
       assert.equal(report.rpc?.[key],count,key)
     assert.ok((report.rpc?.['Inside.Tunnel']??0)>0)
   }
@@ -27,6 +29,7 @@ export async function verify(dir: string) {
   assert.equal(report.checkpoint.runs.length,2)
   checkContinuations(report.runs, report.checkpoint)
   assert.equal(report.point,report.runs[0].source)
+  checkAudit(report)
   assert.ok([report.point,report.checkpoint.id].every(x => x.startsWith(report.mode==='local'?'local-':'pnt_')))
   const all = [...report.runs,...report.checkpoint.runs]
   const log = await readFile(join(dir,'events.jsonl'),'utf8')
