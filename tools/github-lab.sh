@@ -30,8 +30,18 @@ if [[ ! -x /usr/sbin/sshd ]]; then
 fi
 sudo -n env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ffmpeg
 umask 077
+curl --proto '=https' -fsS --retry 2 -o virtax-install https://storage.googleapis.com/virtax-releases/releases/0.1.24/virtax-install-linux-x86_64
+echo 'e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install' | sha256sum --check
+chmod 700 virtax-install
+./virtax-install init --example single-node
+ip -j -4 route get 1.1.1.1 >route.json
+python3 -I -B "$root/tools/lab-config.py" cluster.toml route.json >endpoint
+control=$(cat endpoint)
+ip -j -4 addr show | python3 -I -B -c 'import json,sys
+assert sys.argv[1] in [a["local"] for n in json.load(sys.stdin) for a in n["addr_info"]]' "$control"
 # Refuse to alter an existing SSH setup. The temporary server for the installer
-# accepts only this ephemeral key and listens only on 127.0.0.1.
+# accepts only this ephemeral key and listens only on 127.0.0.1. Virtax
+# installer/src/control_api.rs uses ssh -L to check the leader on this host.
 ssh-keygen -q -t ed25519 -N '' -f "$work/client"
 ssh-keygen -q -t ed25519 -N '' -f "$work/server"
 printf '[127.0.0.1]:22991 %s\n' "$(cat server.pub)" >known_hosts
@@ -46,7 +56,10 @@ PermitRootLogin no
 PasswordAuthentication no
 KbdInteractiveAuthentication no
 AuthenticationMethods publickey
-AllowTcpForwarding no
+AllowTcpForwarding local
+PermitOpen ${control}:7400
+AllowStreamLocalForwarding no
+AllowAgentForwarding no
 X11Forwarding no
 UsePAM yes
 EOF
@@ -68,20 +81,17 @@ printf '#!/bin/sh\nexec /usr/bin/ssh -F "%s/client.conf" "$@"\n' "$work" >bin/ss
 chmod 700 bin/ssh
 export PATH="$work/bin:$PATH"
 ssh -o BatchMode=yes qa-runner sudo -n true
-curl --proto '=https' -fsS --retry 2 -o virtax-install https://storage.googleapis.com/virtax-releases/releases/0.1.24/virtax-install-linux-x86_64
-echo 'e792cdbfb2a5cbf0a87d555f7ec4acbb6aad9674833d31645139b2cf255b6869  virtax-install' | sha256sum --check
-chmod 700 virtax-install
-./virtax-install init --example single-node
-ip -j -4 route get 1.1.1.1 >route.json
-python3 -I -B "$root/tools/lab-config.py" cluster.toml route.json >endpoint
 echo 'Validating the generated single-node configuration'
 ./virtax-install up cluster.toml --dry-run >dry-run.log 2>&1 || { echo 'Virtax dry run refused.'; exit 1; }
 echo 'Provisioning the disposable Virtax lab'
 if ! ./virtax-install up cluster.toml >install.log 2>&1; then
   # Only emit known failure categories. Private installer output stays local.
-  for reason in 'DKMS' 'SSH failed' 'not enough' 'no space left' 'missing headers' 'preflight refused' 'timed out' 'in use' 'not supported'; do
+  for reason in 'DKMS' 'SSH failed' 'not enough' 'no space left' 'missing headers' 'preflight refused' 'timed out' 'in use' 'not supported' 'leader election' 'healthy capacity' 'failed to build' 'refused' 'permission denied' 'module verification' 'failed to load' 'invalid argument' 'read-only' 'failed to start' 'failed to download' 'unreachable' 'failed to connect'; do
     if grep -Fqi "$reason" install.log; then echo "Installer log mentions: $reason"; fi
   done
+  if [[ -d /sys/module/virtax_host ]]; then echo 'Host module loaded'; fi
+  systemctl list-units --plain --all --no-pager --no-legend 'virtax-*.service' | awk '{print $1, $2, $3, $4}' || true
+  df -h /var/lib
   echo 'Virtax setup failed. Private install logs excluded.'
   exit 1
 fi
@@ -89,7 +99,7 @@ test -d /sys/module/virtax_host || { echo 'The Virtax kernel module did not load
 echo 'Virtax kernel module loaded'
 test -s .virtax-state/api-key
 export QA_LAB=personal QA_SAME_HOST=1
-VIRTAX_API=$(cat endpoint)
+VIRTAX_API=$control
 VIRTAX_API_KEY=$(cat .virtax-state/api-key)
 test -n "$VIRTAX_API_KEY"
 echo "::add-mask::$VIRTAX_API_KEY"
