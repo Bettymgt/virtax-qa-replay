@@ -68,12 +68,10 @@ jobs:
           printf '%s\\n' "$report"
           { echo '### QA Replay · Host checks'; echo '~~~'; printf '%s\\n' "$report"; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
           if (( result > 1 )); then exit "$result"; fi
-          free=$(df -Pk /var/lib | awk 'END {print int($4/1048576)}')
-          if (( free < 40 )); then
-            echo 'This recipe requires 40 GiB free before setup.' >> "$GITHUB_STEP_SUMMARY"
-            exit 2
-          fi
           if (( result == 1 )); then echo '::warning::Review CHECK items in the summary.'; fi
+          python3 -I -B - --check-storage <<'QA_STORAGE_END'""")
+    print(indent(read("tools/lab-config.py").rstrip(), "          "))
+    print("""          QA_STORAGE_END
       - name: Select Node.js 24
         if: inputs.live
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38

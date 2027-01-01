@@ -15,13 +15,7 @@ sudo -n true
 sudo -n /usr/bin/python3 -I -B -c 'import fcntl, os, sys
 fd = os.open("/dev/kvm",os.O_RDWR)
 sys.exit(0 if fcntl.ioctl(fd,0xAE00) == 12 else 1)'
-free_gib=$(df -Pk /var/lib | awk 'END {print int($4/1048576)}')
-if ((free_gib < 40)); then
-  echo "This CI recipe needs 40 GiB free before setup. Found $free_gib GiB." >&2
-  exit 2
-fi
-# The 12 GiB test pool shares a filesystem with a 20 GiB worker reserve.
-# Leave extra room for the toolchain and transient writes.
+python3 -I -B tools/lab-config.py --check-storage
 root=$PWD
 work=$(mktemp -d "$HOME/qa-replay.XXXXXXXX")
 chmod 700 "$work"
@@ -75,8 +69,19 @@ chmod 700 virtax-install
 ./virtax-install init --example single-node
 ip -j -4 route get 1.1.1.1 >route.json
 python3 -I -B "$root/tools/lab-config.py" cluster.toml route.json >endpoint
+echo 'Validating the generated single-node configuration'
 ./virtax-install up cluster.toml --dry-run >dry-run.log 2>&1 || { echo 'Virtax dry run refused.'; exit 1; }
-./virtax-install up cluster.toml >install.log 2>&1 || { echo 'Virtax setup failed. Private install logs excluded.'; exit 1; }
+echo 'Provisioning the disposable Virtax lab'
+if ! ./virtax-install up cluster.toml >install.log 2>&1; then
+  # Only emit known failure categories. Private installer output stays local.
+  for reason in 'DKMS' 'SSH failed' 'not enough' 'no space left' 'missing headers' 'preflight refused' 'timed out' 'in use' 'not supported'; do
+    if grep -Fqi "$reason" install.log; then echo "Installer log mentions: $reason"; fi
+  done
+  echo 'Virtax setup failed. Private install logs excluded.'
+  exit 1
+fi
+test -d /sys/module/virtax_host || { echo 'The Virtax kernel module did not load.'; exit 1; }
+echo 'Virtax kernel module loaded'
 test -s .virtax-state/api-key
 export QA_LAB=personal QA_SAME_HOST=1
 VIRTAX_API=$(cat endpoint)
