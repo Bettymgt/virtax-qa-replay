@@ -55,6 +55,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 25
     steps:
+      - name: Check KVM and reclaim unused SDK space on this GitHub VM
+        if: inputs.live && runner.environment == 'github-hosted'
+        env:
+          QA_RUNNER: ${{ runner.environment }}
+          QA_INSTALL_ON_DISPOSABLE_RUNNER: 'YES'
+        shell: bash
+        run: |
+          bash <<'QA_SPACE_END'""")
+    print(indent(read("tools/runner-space.sh").rstrip(), "          "))
+    print("""          QA_SPACE_END
       - name: Check Linux and KVM
         shell: bash
         run: |
